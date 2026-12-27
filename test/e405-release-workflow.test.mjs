@@ -202,7 +202,7 @@ test("AC-W10 the CI workflow is not this workflow and is untouched by name", () 
 test("AC-W3 [E614 re-pin] step names and order are the architecture's", () => {
   assert.deepEqual(STEPS.map((s) => s.name ?? s.uses ?? s.id), [
     "Require main", "Work directory", "actions/checkout@v4", "Use Node.js 22", "Install dependencies", "Build",
-    "Start (dry run)", "Start", "Prepare", "Publish", "File failure issue",
+    "Install tmux", "Start (dry run)", "Start", "Prepare", "Publish", "File failure issue",
   ]);
 });
 

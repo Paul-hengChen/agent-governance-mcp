@@ -1,0 +1,32 @@
+# The driver is not built yet: each test fails with "Cannot find module … window-tmux.js"
+test/e727-tmux-driver.test.mjs | S1: open makes one tmux session of 200 by 50 named agc- and eight hex digits, in the home directory, runs the command and types nothing
+test/e727-tmux-driver.test.mjs | S2: a window whose command has ended is gone without close, also when it was the only one on the socket
+test/e727-tmux-driver.test.mjs | S3: the program of a window gets HOME, PATH and SSH_AUTH_SOCK of the caller and none of the variables outside the ten
+test/e727-tmux-driver.test.mjs | S4: writeText without newline delivers each text byte for byte and nothing after it
+test/e727-tmux-driver.test.mjs | S5: newline true sends one carriage return after the text, and one alone for an empty text
+test/e727-tmux-driver.test.mjs | S6: a text and an Enter reach the program of a pane that was left in copy mode
+test/e727-tmux-driver.test.mjs | S7: contents holds the printed lines, also outside ASCII, and does not end with a line break
+test/e727-tmux-driver.test.mjs | S8: exists is false on an unused socket, for an ended window beside an open one, and for an id that only begins a session's name
+test/e727-tmux-driver.test.mjs | S9: contents, writeText, exists and close refuse an id of another form before tmux is called
+test/e727-tmux-driver.test.mjs | S10: exists rejects on a protocol mismatch, on a time-out with the code ETIMEDOUT, and when tmux cannot be found
+test/e727-tmux-driver.test.mjs | S11: close ends one window and leaves the other, and closing a window that is gone is not an error
+test/e727-tmux-driver.test.mjs | S12: a driver for another socket sees no window of the first and cannot close it
+test/e727-tmux-driver.test.mjs | S13: the launcher's startSession and closeWindow work on a tmux window
+test/e727-tmux-driver.test.mjs | S19: a command of 6 000 bytes runs after a slow start file, the window ends with it, and an escaped semicolon as the last word arrives
+test/e727-tmux-driver.test.mjs | S20: Ctrl+Z typed in an attached client does not reach the program, the next letter does, and the window goes on
+test/e727-tmux-driver.test.mjs | S21: every tmux call names -L agc, -f /dev/null and -u, passes the caller's ten variables alone and has a limit of 30 seconds
+test/e727-tmux-driver.test.mjs | S22: without SHELL the window runs the shell of the user's account with -l -i -c and the command
+test/e727-tmux-driver.test.mjs | S23: a refused connection to the socket is an error for every action
+test/e727-tmux-driver.test.mjs | S24: contents leaves out the lines that have scrolled off the screen
+test/e727-tmux-driver.test.mjs | S25: a server that starts again gets the Ctrl+Z binding, once for two windows
+test/e727-tmux-driver.test.mjs | S26: the driver's socket can be given by its name or by the path of its file
+test/e727-tmux-driver.test.mjs | S27: a driver that is given no environment takes that of its own process, the shell included
+test/e727-tmux-driver.test.mjs | S28: a long text of characters of four bytes arrives whole wherever it is cut into pieces
+test/e727-tmux-driver.test.mjs | S29: a window takes the width of a terminal that attaches and keeps it when that terminal leaves
+test/e727-tmux-driver.test.mjs | S30: the driver's file runs without the launcher's and the conductor's
+test/e727-tmux-driver.test.mjs | S31: a time-out is an error with the code ETIMEDOUT for every action
+# The step Install tmux is not in .github/workflows/ci.yml yet
+test/e427-ci-wiring.test.mjs | AC14 ci.yml keeps job test on [20, 22], runs Test with reporters before the package.json glob, then the Check ticket scenario tests step
+# The step Install tmux is not in .github/workflows/release.yml yet
+test/e405-release-workflow.test.mjs | AC-W3 [E614 re-pin] step names and order are the architecture's
+# S32, S33 and S34, added after code review round 1, have no entry: they are green at their commit, because the driver was already built and behaves as they ask

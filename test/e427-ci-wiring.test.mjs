@@ -20,6 +20,7 @@ const UNCHANGED_BEFORE_TEST = [
   },
   { name: "Install dependencies", run: "npm ci" },
   { name: "Build", run: "npm run build" },
+  { name: "Install tmux", run: "sudo apt-get update && sudo apt-get install -y tmux" },
 ];
 
 test("AC14 ci.yml keeps job test on [20, 22], runs Test with reporters before the package.json glob, then the Check ticket scenario tests step", () => {

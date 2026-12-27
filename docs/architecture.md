@@ -448,6 +448,7 @@ tools/lane-ticket-allocation.ts  collision-free backlog ids for lane findings
                           (<LANE>-NEW-n in .current/<lane>/pending-tickets.md)
 tools/lane-launch.ts      lane launcher core: waves, parallel limit, terminal
                           windows, usage-limit pauses (scripts/lane-launch.mjs)
+tools/window-tmux.ts      window driver on tmux: one session for each window, on a tmux server of agc's own
 tools/conductor.ts        conductor window script core (scripts/conductor.mjs)
 tools/conductor-events.ts the conductor's event file: one line for each notice (config key conductorEvents)
 tools/unattended.ts       unattended mode: the human's list, the ruling count, the stored replies

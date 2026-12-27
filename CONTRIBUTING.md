@@ -13,9 +13,10 @@ git clone <this repository's URL>
 cd agent-governance-mcp
 npm install
 npm run build   # tsc -> dist/. REQUIRED before commit (dist/ is shipped for npx)
-npm test        # builds first, then runs every test/*.test.mjs suite
+npm test        # builds first, then runs every test/*.test.mjs suite; needs tmux
 ```
 
+- **tmux**: `npm test` needs tmux installed (`brew install tmux`, or `sudo apt-get install tmux`), because the suite opens real tmux sessions, on sockets of its own. Without tmux those tests fail with `tmux is not installed`; none is skipped.
 - **Adding a tool or prompt is ONE entry** in `tools/registry.ts` (`TOOL_REGISTRY` / `PROMPT_REGISTRY`). `index.ts` iterates those registries. Use the `defineTool()` helper: it takes `{ name, description, inputSchema, zodSchema, handler }` and wires argument validation for you; implement the handler in `tools/`.
   - `tools/registry.ts` must stay under `tools/`: `test/error-code-contract.test.mjs` globs that directory.
 - **Adding a gate**: declare it in `gates/registry.ts` (`GATE_REGISTRY`: error code, producer, envelope, trigger edge, arm condition, clearing artifact, static hint, documented-in-prose flag `documentedInProse`), implement the predicate under `gates/`, and add the step to `UPDATE_STATE_GATE_PIPELINE` in `tools/handoff-orchestrator.ts`. Step order is asserted by `test/e35-pipeline-order.test.mjs`.
