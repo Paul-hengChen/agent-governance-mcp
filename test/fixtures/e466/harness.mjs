@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import * as launcher from "../e443b/harness.mjs";
 
 const { manifestText } = launcher;
+export { MAC_WITH_ITERM2, MAC_WITH_NEITHER, standInPrograms, makeHome, onMachine } from "../e443b/harness.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const FIX = path.join(ROOT, "test", "fixtures", "e466");

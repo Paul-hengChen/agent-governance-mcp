@@ -249,7 +249,7 @@ test("S10: the conductor opens another record after a finished run, and three co
   const primary = folder({ ".current/.config.json": JSON.stringify({ schema_version: 2, artifacts: "local", knowledge: "local", cutApprovalAutoTier: { manifest: true } }) });
   const run = conductorRun(primary, "main");
   assert.deepEqual([".current/.config.json", "specs/fanout-x.md"].map((key) => conductorReadSide(key, run)), ["primary", "primary"]);
-  const refusesTier = (dir) => launcherRefusals(dir, { itermInstalled: () => true, host: NO_HOST_FILES }).includes(LAUNCHER.refusedTier);
+  const refusesTier = (dir) => launcherRefusals(dir, { windowFacts: () => launching.MAC_WITH_ITERM2, host: NO_HOST_FILES }).includes(LAUNCHER.refusedTier);
   assert.deepEqual([refusesTier(primary), refusesTier(folder())], [false, true], "open reads cutApprovalAutoTier in the primary checkout");
 
   const text = served("conductor");
@@ -400,12 +400,22 @@ test("S16: the integrator's CI check names a full sha and a run that exists, and
   neverSays(text, "§8b");
 });
 
-test("S17: the introduction asks for iTerm2 to be installed, which is what the launcher checks", () => {
-  const refusals = (installed) => hostRefusals({ primary: folder(), laneWorktrees: [] }, { itermInstalled: () => installed, host: NO_HOST_FILES });
-  assert.deepEqual([true, false].map((installed) => refusals(installed).includes(LAUNCHER.refusedIterm)), [false, true]);
+test("S17: the introduction names iTerm2 on a Mac or tmux, which is what the launcher checks", () => {
+  const refusals = (facts) => hostRefusals({ primary: folder(), laneWorktrees: [] }, { windowFacts: () => ({ setting: "", ...facts }), host: NO_HOST_FILES });
+  const machines = {
+    "a Mac with iTerm2": { system: "darwin", iterm2: true, tmux: false },
+    "a Mac with tmux": { system: "darwin", iterm2: false, tmux: true },
+    "Linux with tmux": { system: "linux", iterm2: false, tmux: true },
+  };
+  for (const [machine, facts] of Object.entries(machines)) assert.deepEqual(refusals(facts), [LAUNCHER.refusedTrust], machine);
+  const withoutBoth = ["darwin", "linux"].map((system) => refusals({ system, iterm2: false, tmux: false }));
+  assert.deepEqual(withoutBoth.map((reasons) => reasons.length), [2, 2], "without either program the launcher refuses for the windows too");
 
   const { CLAUDE_PROJECT_DIR, ...env } = process.env;
   const hello = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "e714", version: "0" } } };
   const session = spawnSync(process.execPath, [path.join(ROOT, "dist", "index.js")], { cwd: folder({ ".current/.keep": "" }), env, input: `${JSON.stringify(hello)}\n`, encoding: "utf8", timeout: 30_000 });
-  assert.match(JSON.parse(session.stdout).result.instructions, /conductor needs Claude Code on macOS with iTerm2 installed/);
+  const { instructions } = JSON.parse(session.stdout).result;
+  const line = instructions.split("\n").find((l) => l.includes("to run approved tickets"));
+  says(line, "The conductor needs Claude Code on a Mac with iTerm2, or on a Mac or Linux with tmux");
+  neverSays(instructions, "on macOS with iTerm2 installed");
 });

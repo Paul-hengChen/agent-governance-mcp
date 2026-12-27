@@ -282,7 +282,7 @@ test("relaunch argv: --relaunch without a value, with a value starting with -, t
     assert.equal(r.code, 2, `${label}: exit 2`);
     assert.ok(h.err.includes(USAGE), `${label}: usage line\n${h.err.join("\n")}`);
     assert.equal(f.driver.opens.length, 1, `${label}: no window`);
-    assert.equal(h.calls.iterm, 0, `${label}: no seam called`);
+    assert.equal(h.calls.windowFacts.length, 0, `${label}: no seam called`);
     assert.equal(h.calls.featureStart.length, 0, `${label}: no feature start`);
   }
   for (const argv of [[m, "--relaunch", LANE, "--wake-weekly"], [m, "--wake-weekly", "--relaunch", LANE]]) {
