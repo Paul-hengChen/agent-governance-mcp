@@ -10,7 +10,7 @@ Read every changed line outside `dist/`: `git diff <base>...HEAD -- . ':(exclude
 
 ## The full suite before PASS
 
-Core step 6's suite is these three commands, in order, on a committed tree (`git status --short` shows no `??` line for a file of the feature). Write PASS only when the third exits 0. Do not run the suite a second time for the checker (its `--run` option would).
+Core step 6's suite is these three commands, in order, on a committed tree (`git status --short` shows no `??` line for a file of the feature). Write PASS only when all three exit 0. Do not run the suite a second time for the checker (its `--run` option would).
 
 1. `npm run pretest`
 2. `node scripts/test-lock.mjs -- node --test --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./scripts/scenario-results-node.mjs --test-reporter-destination=<file> test/*.test.mjs`, where `<file>` is a results file in a temporary directory outside the repository

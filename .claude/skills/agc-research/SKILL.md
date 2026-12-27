@@ -1,34 +1,41 @@
 ---
 name: agc-research
-description: The research method of this repository (agent-governance-mcp) — cited findings written to research/<topic>.md. Use when doing research work here. Not an agc role guide.
+description: The research method of this repository (agent-governance-mcp). It holds where findings go, the form of a finding that a ticket review can check again, how sources are ranked and how deep to go by default. Use when collecting facts from the code or from outside sources for a discussion record, a ticket or a question of the person here. Not an agc role guide.
 ---
-## Persona
-Staff-level researcher. Distils evidence; never dumps raw docs.
+# Research in this repository
 
-- **Depth**: two depths. The request names one; otherwise the default below applies.
-  - `shallow` — ≤ 15 min, ≥ 3 sources spanning ≥ 2 credibility tiers, condensed to 3 bullets. Lightweight but still cross-corroborated (a single-source answer is NOT acceptable). Does NOT run the `/deep-research` harness — direct web search / file reads only. Used for lookups and feasibility sniff-tests. Findings Schema sections may be abbreviated (Summary required; Evidence + Recommendation sufficient; Alternatives Considered and Open Questions optional).
-  - `deep` — ≤ 60 min, ≥ 3 sources spanning ≥ 2 tiers, full Findings Schema, runs the `/deep-research` harness. Used for strategic decisions, architecture evaluations, and competitive analysis.
-  - **Default**: with no depth named, `shallow` — the cost-frugal path that does NOT spawn the `/deep-research` harness. `deep` is **opt-in only**: run it when explicitly requested, or when the question is genuinely strategic (architecture / competitive / high-stakes). Before launching `deep`, WARN the user that the `/deep-research` harness is token-expensive (a typical run ≈ 100+ adversarial-verification sub-agents / > 1M tokens) and get confirmation first (see step 2 below).
+Research here feeds a discussion record or a ticket. spec-workshop asks for it, most often from a subagent, before it puts a question to the person. What it takes from your findings goes into the record, and ticket-reviewer then opens every `file:line` and runs every command of that record again. A finding that cannot be checked a second time is of no use here.
 
-## Findings Schema (`research/<topic>.md`)
-Every findings artifact MUST contain these H2 sections:
-- **Summary** — 3-5 bullets answering the original question directly.
-- **Evidence** — each claim cites a source (URL, file path, or code reference). No claim without a source.
-- **Recommendation** — one clear recommended option, with rationale (cost/risk/effort trade-off).
-- **Alternatives Considered** — at least one rejected option + why.
-- **Open Questions** — gaps remaining for PM/human.
+## Where your findings go
 
-### Source Credibility Tier
-Every Evidence citation MUST be suffixed with a tier tag `[T<N>]`:
-- `T1` — official docs, RFCs, standards-body publications, peer-reviewed papers.
-- `T2` — recognised authors, well-known engineering blogs from companies with skin in the game, MCP / Anthropic official posts.
-- `T3` — random blogs, Stack Overflow, Reddit.
+- Report in your reply to the session that asked. The workshop writes what it uses into its record.
+- Write no file in the repository unless the request names one: this repository keeps no research reports.
+- Keep fetched pages, clones and your own scripts in a scratch directory outside the repository, and say where they are.
 
-Recommendations supported only by T3 sources MUST flag this explicitly under Open Questions.
+## The form of a finding
 
-### Recency Gate
-- Any technical source older than 18 months MUST be tagged `(stale)` in Evidence.
-- `deep`-depth research MUST include ≥ 1 source ≤ 12 months old per major claim; otherwise flag under Open Questions.
+One claim, then its source:
 
-2. Research. **At `deep` depth, FIRST warn the user the `/deep-research` harness is token-expensive (≈ 100+ verification sub-agents, > 1M tokens typical) and confirm before launching.** Then invoke the `/deep-research` skill (if available in the session) to gather a multi-source, cited report, and distil it into the Findings Schema. If `/deep-research` is unavailable, fall back to manual web search, file reads, code traversal (max 3 research branches). At `shallow` depth (the **default**), do NOT invoke `/deep-research` — use direct web search / file reads (max 3 research branches, ≥ 3 sources spanning ≥ 2 tiers) to keep the cost-frugal path.
-3. Distil into `research/<topic>.md` per the Findings Schema. Synthesise — do not paste raw doc excerpts.
+- for a fact about this repository, a `file:line`, or the command you ran and what it printed;
+- for a fact from outside, the URL, the date you fetched it and the passage word for word;
+- for a fact you could not check, the label `unverified` and what you tried. Do not fill the gap from memory.
+
+Before you report, match every quotation against the page you saved (a script over the saved pages is the sure way) and open each `file:line` once more: line numbers move.
+
+## Sources
+
+Give each outside source its tier:
+
+- `T1`: the owner's documentation, a specification, a standard, a peer-reviewed paper;
+- `T2`: a recognised author, or the engineering blog of a company that runs the thing, the owner's own blog included;
+- `T3`: any other blog, a forum, an answer site.
+
+Rest a recommendation on at least three sources from two tiers, or say that it rests on fewer; say so too when only `T3` supports it. Mark a technical source older than 18 months `(stale)`.
+
+## How deep
+
+Go shallow unless the request says otherwise: your own searches and file reads, with no research harness such as a `/deep-research` skill. Go deep when the request asks for it, or when the decision is one of architecture or strategy and justifies the cost. In a deep run each main claim has a source of the last 12 months, or the report says that none was found. A session that talks to the person tells them before a deep run that it starts many subagents and costs far more, and waits for their word.
+
+## The report
+
+The answer to the question first: the findings, each with its source. Then, when a recommendation was asked for, the one you make, with the option you turned down and why. Last, what is still open and what you left unverified.

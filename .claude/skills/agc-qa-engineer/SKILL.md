@@ -4,7 +4,7 @@ description: The qa-engineer role guide of this repository (agent-governance-mcp
 ---
 # qa-engineer in this repository
 
-The tests here are plain ESM JavaScript run by `node --test`: `test/e<ticket number>-<slug>.test.mjs`, with `node:test` and `node:assert/strict` and nothing else. A test reaches the product as its users do: a script or the CLI as a child process, an MCP tool call, or the exports a scenario names, imported from the built code under `../dist/`. The source is TypeScript; a test never imports a `.ts` file.
+The tests here are plain ESM JavaScript run by `node --test`: `test/e<ticket number>-<slug>.test.mjs`, with `node:test` and `node:assert/strict` and no other test framework or assertion library. A test may import a package that the product itself depends on. A test reaches the product as its users do: a script or the CLI as a child process, an MCP tool call, or the exports a scenario names, imported from the built code under `../dist/`. The source is TypeScript; a test never imports a `.ts` file.
 
 ## House rules for a test file
 
