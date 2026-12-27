@@ -860,6 +860,7 @@ waits for data (see its row).
 | E727 | **A second window driver opens, reads, types into and closes the windows of a run as tmux sessions on a tmux server of agc's own; its tests open real tmux sessions, and CI installs tmux (Q6, Q7, Q9).** Ticket `docs/tickets/E727.md`; record `docs/discussions/2026-12-27-tmux-window-driver.md`. Wave 1. | P2 | — | ~10 | — |
 | E728 | **The lane launcher and the conductor open their windows in iTerm2 or in tmux: the machine decides, or the switch `agc.windowDriver` in the clone's git config; Linux passes the host check with tmux (Q5, Q6, Q8, Q9).** Ticket `docs/tickets/E728.md`; record `docs/discussions/2026-12-27-tmux-window-driver.md`. Wave 2. | P2 | E727 | ~24 | — |
 | E729 | **DONE — not yet released (lane e729, merge `9c516a08`; plan `specs/fanout-e729.md` wave 1).** **The five role guides of this repository hold its own rules and checks, and the tests stop asserting on the old guide text (B2, Q1–Q4).** Ticket `docs/tickets/E729.md`; record `docs/discussions/2026-12-27-role-guides-of-this-repository.md`. Wave 1. | P2 | — | ~18 | — |
+| E730 | **The design-extraction skill and two unread fixtures are deleted, the research skill holds this repository's own method, and five sentences of the role guides are corrected (Q2–Q4, Q6–Q9).** Ticket `docs/tickets/E730.md`; record `docs/discussions/2026-12-27-project-skills-cleanup.md`. Wave 1. | P3 | — | ~9 | — |
 
 ---
 
