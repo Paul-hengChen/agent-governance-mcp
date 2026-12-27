@@ -171,7 +171,7 @@ Three tiers. Server = a gate or guard rejects the call; prompt = only the compos
 - Feature-close roll-up: prompt; the integrator's Stage 6 roll-up (`content/skill-integrator.md:191`). Join precondition: `tools/join-precondition.ts` checks `depends_on` lane branches are ancestors of HEAD, a build-entry self-check that fires no gate, used by the launcher (`tools/lane-launch.ts:15`).
 - §3.1 PASS evidence: server; MISSING_EVIDENCE in both modes; QA_COMPLETION_EVIDENCE_MISSING, MISSING_REVIEW_EVIDENCE, EXPECTED_RED_DIFF_MISSING, AC_EXECUTION_LOG_MISSING, PASS_TASKS_INCOMPLETE file only.
 - §2 test ownership: prompt (`content/const-05-core-standards.md:5`); the server only checks the red manifest edges, REPRO_MANIFEST_MISSING (file only).
-- §2 build gate: prompt for the role's own run (`content/const-05-core-standards.md:6-7`); the server never runs a build. CI and scripts: CI builds and tests every push and pull request (`.github/workflows/ci.yml:3-7,30-34`); `pretest` builds before every `npm test` (`package.json:25`).
+- §2 build gate: prompt for the role's own run (`content/const-05-core-standards.md:6-7`); the server never runs a build. CI and scripts: CI builds and tests every push and pull request (`.github/workflows/ci.yml:3-7,30-37`); `pretest` builds before every `npm test` (`package.json:25`).
 - §3.2 visual verdict: server, the VISUAL_* codes, only when the design file arms them, by its `## Mode` or by a `## Visual Baselines` heading in any mode (`content/const-07-design-chain-gates.md:2-3`); who judges is prompt (`content/const-11-design-chain-32.md:4`).
 - §5 hop cap: server, HOP_CAP_EXCEEDED; `fix_try` and `read` caps: prompt (`content/const-15-core-tail.md:3-6`).
 - §1 watermark: prompt (`content/const-01-core-head.md:26`); `lib/watermark-check.ts` is used only by tests and the eval harness.
@@ -181,8 +181,8 @@ Three tiers. Server = a gate or guard rejects the call; prompt = only the compos
 
 Third tier, CI and scripts:
 
-- CI (`.github/workflows/ci.yml:3-46`): on push to `main`, `feat/**`, `integ/**`, `release/**` and on a pull request to `main`, Node 20 and 22: build, test, the ticket scenario-test check, the agent-map check, the comment check (`check:no-comments`).
-- Ticket scenario tests: CI runs `scripts/check-scenario-tests.mjs` on the test results (`.github/workflows/ci.yml:36-38`); it fails when the named test of a ticket at `done` or at `stopped — awaiting manual verification` is missing, was skipped or did not pass (`scripts/check-scenario-tests.mjs:162`). No other check covers this.
+- CI (`.github/workflows/ci.yml:3-49`): on push to `main`, `feat/**`, `integ/**`, `release/**` and on a pull request to `main`, Node 20 and 22: build, test, the ticket scenario-test check, the agent-map check, the comment check (`check:no-comments`).
+- Ticket scenario tests: CI runs `scripts/check-scenario-tests.mjs` on the test results (`.github/workflows/ci.yml:39-41`); it fails when the named test of a ticket at `done` or at `stopped — awaiting manual verification` is missing, was skipped or did not pass (`scripts/check-scenario-tests.mjs:162`). No other check covers this.
 - npm lifecycle (`package.json:21-26`): `prebuild` runs the version check (`package.json:13`); `postbuild` the transitions-sync check (`package.json:14`); `pretest` builds, runs `check:agent-map`, then `check:no-comments` (no source file and no test file has a comment); `test` runs `node --test` under `scripts/test-lock.mjs`, serialized across every worktree.
 - `check:md-tables` and `check:tickets` (`package.json:15,17`) run in no npm script and no CI step; only a role whose SOP says so runs them, e.g. `check-tickets.mjs` by spec-workshop and ticket-reviewer (`content/skill-spec-workshop.md:22`, `content/skill-ticket-reviewer.md:22`).
 
