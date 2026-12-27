@@ -1,5 +1,5 @@
 # Fan-out: E729（本 repo 的五份 role guide 改寫成本 repo 自己的規則與檢查）
-base: f6edc019    integration branch: integ/e729
+base: 151be3d4    integration branch: integ/e729
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 **狀態：進行中 2026-12-27。一波、一條 lane：E729。**
@@ -82,3 +82,6 @@ Q1 不需要情境（走票與 lane 的決定）。
 |---|---|---|---|
 | 2026-12-27 | 人類 | 核准票檔 E729、波次表（第 1 波 E729，沒有相依）、紀錄旁邊的五份 role guide 文字、裁決 Q1–Q4 與 *Settled while cutting* 的 20 點 | `docs/discussions/2026-12-27-role-guides-of-this-repository.md`（`## Approval`，spec-workshop 核准），commit `c89a825e` |
 | 2026-12-27 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單（pm=`sonnet`，其餘 `opus`），`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e723-e726.md` | 本整合者 session |
+| 2026-12-27 | 整合者 | 派工第 1 波：清單經 PR #526 合進 `main`（merge `151be3d4`），`base:` 改為該 sha；`f6edc019` 的 CI run 52101975176 綠；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在，完成定義每列有票，build 無差異，信箱建好、監看 baseline 0）；`lane-launch.mjs` 啟動，一條 lane | 本整合者 session |
+| 2026-12-27 | 整合者 | cut 預審：e729（T-E729-01..05，S1–S15，lane commit `917d30a3`）第一次就 `close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；略過 architect | e729 to-integrator#1 |
+| 2026-12-27 | 整合者 | lane 驗證：e729 @ `c39371c4`，CI run 52105585184 綠，`fanout check` 32 檔 0 out of bounds，T-E729-01..05 的 PASS 證據相符（第 1 輪通過，全套 5476/5476），票檔只動 `status:`，S1–S15 的指令、`check:no-comments`、`check:md-tables` exit 0，測試只少了票面列出的斷言、常數與迴圈，沒有新發現，沒有審查意見 | e729 to-integrator#2 |
