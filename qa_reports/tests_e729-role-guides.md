@@ -31,3 +31,11 @@ None.
 ## Red Reasons
 
 None: no test is red.
+
+## Full suite
+
+`node scripts/test-lock.mjs -- npm test` at commit `55f236a8`, clean tree: exit 0, 5476 tests, 5476 pass, 0 fail,
+0 skipped. It runs headless.
+
+`npm run build` leaves `dist/` unchanged; `npm audit --audit-level=high`, `check:no-comments` and
+`check:agent-map` exit 0.
