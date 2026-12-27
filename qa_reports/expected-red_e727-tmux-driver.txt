@@ -29,3 +29,4 @@ test/e727-tmux-driver.test.mjs | S31: a time-out is an error with the code ETIME
 test/e427-ci-wiring.test.mjs | AC14 ci.yml keeps job test on [20, 22], runs Test with reporters before the package.json glob, then the Check ticket scenario tests step
 # The step Install tmux is not in .github/workflows/release.yml yet
 test/e405-release-workflow.test.mjs | AC-W3 [E614 re-pin] step names and order are the architecture's
+# S32, S33 and S34, added after code review round 1, have no entry: they are green at their commit, because the driver was already built and behaves as they ask

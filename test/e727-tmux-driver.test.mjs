@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startSession, closeWindow } from "../dist/tools/lane-launch.js";
 
@@ -154,6 +155,20 @@ function shellCallOf(calls, command) {
   assert.equal(found.length, 1, `the command is one argument of one tmux call: ${JSON.stringify(calls.map((c) => c.args))}`);
   return found[0];
 }
+
+function startDirectoryOf(calls, command) {
+  const { args } = calls.find((call) => call.args.includes(command));
+  return args[args.indexOf("-c") + 1];
+}
+
+function withAccount(t, read) {
+  const userInfo = t.mock.method(os.default, "userInfo", read);
+  syncBuiltinESMExports();
+  t.after(() => { userInfo.mock.restore(); syncBuiltinESMExports(); });
+  return userInfo.mock;
+}
+
+const unreadable = () => { throw new Error("the account cannot be read"); };
 
 function withProcessEnv(t, changes) {
   for (const [name, value] of Object.entries(changes)) {
@@ -534,5 +549,58 @@ test("S31: a time-out is an error with the code ETIMEDOUT for every action", LIM
   const driver = timingOutDriver(t, await loadDriver());
   for (const [action, call] of Object.entries(ACTIONS)) {
     await assert.rejects(call(driver, SOME_ID), { code: "ETIMEDOUT" }, action);
+  }
+});
+
+test("S32: a text that is the name of a tmux key arrives as that text and not as the key", LIMIT, async (t) => {
+  const k = await realTmux(t);
+  const { id, program } = await k.openWith(k.driver);
+  let expected = "";
+  for (const name of ["Enter", "C-c", "C-z", "M-x", "Up", "Space", "Escape", "BSpace", "0x41"]) {
+    await k.driver.writeText(id, name, false);
+    await k.driver.writeText(id, name, true);
+    await k.driver.writeText(id, `<after ${name}>`, false);
+    expected += `${name}${name}\r<after ${name}>`;
+    assert.equal((await program.receivedUpTo(`<after ${name}>`)).toString("utf8"), expected, name);
+  }
+});
+
+test("S33: without SHELL the window runs /bin/sh when the user's account has no shell or cannot be read", async (t) => {
+  const { createTmuxDriver } = await loadDriver();
+  withProcessEnv(t, { SHELL: "/not/the/caller/shell" });
+  const accounts = {
+    "an account whose shell is null": () => ({ homedir: "/home/of-account", shell: null }),
+    "an account whose shell is empty": () => ({ homedir: "/home/of-account", shell: "" }),
+    "an account that cannot be read": unreadable,
+  };
+  const account = withAccount(t, unreadable);
+  for (const [what, read] of Object.entries(accounts)) {
+    account.mockImplementation(read);
+    account.resetCalls();
+    const { calls, run } = recorder();
+    await createTmuxDriver({ env: { HOME: "/home/of-caller", PATH: "/bin" }, run }).open("the command");
+    assert.ok(account.callCount() > 0, `${what}: the account was asked`);
+    assert.deepEqual(shellCallOf(calls, "the command"), ["/bin/sh", "-l", "-i", "-c", "the command"], what);
+    assert.equal(startDirectoryOf(calls, "the command"), "/home/of-caller", what);
+  }
+});
+
+test("S34: without HOME the window opens in the home directory of the user's account, and in / when the account has none or cannot be read", async (t) => {
+  const { createTmuxDriver } = await loadDriver();
+  withProcessEnv(t, { HOME: "/not/the/caller/home" });
+  const accounts = [
+    ["an account with a home directory", () => ({ homedir: "/home/of-account", shell: "/shell/of-account" }), "/home/of-account"],
+    ["an account without a home directory", () => ({ homedir: "", shell: "/shell/of-account" }), "/"],
+    ["an account that cannot be read", unreadable, "/"],
+  ];
+  const account = withAccount(t, unreadable);
+  const env = { SHELL: "/shell/of-caller", PATH: "/bin" };
+  for (const [what, read, directory] of accounts) {
+    account.mockImplementation(read);
+    const { calls, run } = recorder();
+    await createTmuxDriver({ env, run }).open("the command");
+    assert.equal(startDirectoryOf(calls, "the command"), directory, what);
+    assert.deepEqual(shellCallOf(calls, "the command"), ["/shell/of-caller", "-l", "-i", "-c", "the command"], what);
+    for (const call of calls) assert.deepEqual(call.env, env, `${what}: the environment of the call`);
   }
 });

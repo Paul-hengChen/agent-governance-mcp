@@ -10,3 +10,5 @@
 {"ts":"2026-12-27T17:22:26.256Z","feature":"e727-tmux-driver","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-27T17:23:34.867Z","feature":"e727-tmux-driver","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-27T17:35:44.047Z","feature":"e727-tmux-driver","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-27T17:36:28.672Z","feature":"e727-tmux-driver","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-27T17:39:53.556Z","feature":"e727-tmux-driver","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
