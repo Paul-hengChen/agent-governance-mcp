@@ -17,6 +17,164 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+MINOR release. It ships 4 backlog tickets landed on `main` since v6.2.0. Release gate
+`specs/release-cd-v6.3.0.md`. Semver: MINOR, because it adds the subcommand `agc conductor`, the
+command `start` of the conductor's script and the config key `conductorEvents`, and it removes no
+tool, prompt, role, parameter or gate. No handoff or other schema version changes, so nothing is
+migrated. The two new things are off until you use them: the event file needs the new key, and a
+run is started from outside only when a program calls the new command. Three things change in what
+a run does without any new setting, all in runs under a conductor: the integrator mails every stop
+where it waits for the human, in unattended mode it marks the mail of a question that has a time
+limit, and a run that a person starts no longer takes over the conductor window of the run before.
+Read *Upgrading* at the end of this entry.
+
+### Added — a program outside agc can start an approved run (E724, E726)
+
+- `agc conductor` runs the conductor's script of the agc install with the arguments that follow it,
+  passed on unchanged, so a person or a program can call the script without knowing the folder agc
+  is installed in. What the script prints arrives as it is, and the exit code is the script's. When
+  the conductor's code cannot be loaded, `agc conductor` prints one line that starts with
+  `agc conductor: ` and exits 1. Before, `agc conductor state` printed the usage of `agc` and
+  exited 2 (`docs/install.md`, *Running the conductor's script*).
+- The conductor's script has a new command. `agc conductor start --record <record> [--by <label>]`,
+  called in the primary checkout, starts the run of one approved discussion record with nobody at
+  the computer: it opens one conductor window, waits until the session in it is up and types the
+  record's path into it. From there the conductor does what it does when a person starts it.
+- Before it opens anything, `start` makes the checks of `precheck` and three checks of the record:
+  the record has a wave table, its approval table has a row decided by `human`, and one ticket or
+  more is not `done`. It also refuses while a run is under way, while an earlier start is not
+  finished, and while the run before still has something that waits for the human.
+  `docs/bridge-contract.md` lists every reason and what a person does about it.
+- It answers in one of three ways. Exit code 0 and the line
+  `started conductor — window <id>, record <record>`: the conductor's session is up and has the
+  record's path, which does not yet mean that the run has opened. Exit code 1 and one line
+  `not ready — <reason>` for each reason it found: no window is left open, unless a line says that
+  one could not be closed. Exit code 2 for a wrong command line: nothing is fetched, opened or
+  written.
+- The answer can take two to three minutes, because `start` waits for the session. A start that is
+  cut off before it answers can leave its window open and keeps the next one refused for five
+  minutes. When a start opened no run, its conductor window keeps every later `start` refused until
+  a person closes it.
+- When the checkout is on the target branch and nothing stands against the start so far, `start`
+  brings that branch to the newest `origin/<branch>` by fast-forward: it writes no merge commit,
+  rewrites nothing and discards nothing, and it never moves another branch. A fast-forward that was
+  made stays, also when a later check refuses the start. The run goes to the origin's default
+  branch; a run to another branch is started by hand.
+- agc checks nobody: the program that calls the command decides who may start a run, and a start
+  by this command counts as the human's start. The record's path is taken only in a fixed form (1
+  to 240 characters: letters, digits, `.`, `_`, `-` and `/`, from the root of the repository),
+  because it is typed into a session that runs without asking. `--by` is a label for the person who
+  gave the word, 1 to 64 characters without a space (letters, digits, `.`, `_`, `-`, `@` and `:`);
+  agc keeps it only in files that git never tracks and decides nothing by it. A path or a label of
+  another form is a wrong command line.
+- The first conductor that `start` opens starts like every window that the conductor's script
+  opens: with the model, the effort and the settings of `launchOptions.conductor`, with the setting
+  that refuses a command instead of asking, and with the rules that refuse git operations. A
+  conductor window that you open yourself still gets none of them (`docs/config.md`).
+- The usage of `agc` and the usage line of the conductor's script name the new commands.
+
+### Added — the conductor's notices as lines of a file (E723)
+
+- The new key `conductorEvents` in the workspace's config file makes the conductor's script write
+  each of its notices as one line of a file, so that a program outside agc can read them and pass
+  them on, for example to a chat program. Only the value `true` switches it on, and `agc init`
+  never writes the key. The script writes the lines; agc itself sends nothing, and no session is
+  told to send anything (`docs/config.md`).
+- The file is `agc-conductor-events.jsonl` in the directory that `git rev-parse --git-common-dir`
+  prints, so git never tracks it and every worktree of the clone names the same file. A new run
+  starts a new file and keeps the file of the run before as `agc-conductor-events.prev.jsonl`, so
+  there are never more than two.
+- Each line is one JSON object: the version of the contract, a running number, the time, a type, a
+  kind and the notice in words. There are fourteen types. Among them are a run that started, an
+  integrator that was opened, a wave that was closed with its pull requests, a question of the
+  integrator, in unattended mode the conductor's list of rulings and open questions, a window that
+  is gone or does not close, a command that was refused, and a sign of life at every `check` that
+  is not refused.
+- The kind says what a line asks of the human: nothing (`progress`), an answer before a time limit
+  (`timed-question`), something that waits for the human however long it takes (`human-only`), a
+  look at something that went wrong (`problem`), or nothing but the sign that the conductor lives
+  (`alive`).
+- The whole text of every question and of every list is in the file, so the program that reads it
+  can send that text off the machine. In every line the path of the primary checkout is written
+  `<primary>` and the home directory `~`; agc looks for nothing else in a text.
+- A line that cannot be written stops nothing: the command prints
+  `conductor: event not written — <why>` on standard error, and does and prints everything else as
+  it does without the key. agc takes no answer from the file.
+- Every command of the conductor's script now reads the config file of the primary checkout, to
+  see whether the key is set. Before, `check`, `close` and `wake` did not read it.
+- The ticket format says that a tool never posts a stop's open question to a tracker item. Before,
+  it said that a tool never posts it at all, which no longer holds when a program that you run
+  reads the event file (`docs/ticket-format.md`).
+
+### Added — the contract for the author of such a program (E723, E726)
+
+- `docs/bridge-contract.md` is new and says what agc promises to a program that starts a run or
+  follows one from outside: the start command, its three answers and every reason for
+  `not ready` with what a person does about it; what a computer and a clone need before the first
+  start; the event file with its fields, kinds and types; how to read the file when it starts
+  over; and how long a silence is too long. `README.md` links it.
+- Every line of the event file carries the version of the contract in its field `v`, now 1. The
+  number rises only when a field is renamed or changes its meaning. New types and new fields come
+  without a new number, so a reader ignores a type and a field that it does not know.
+
+### Changed — under a conductor the integrator mails every stop where it waits for the human (E725)
+
+- Under a conductor the integrator already mailed each question it put to the human to the
+  conductor's mailbox, so that the conductor could tell the human that the integrator's window
+  waits. A stop with no question was said in the integrator's own window and nowhere else: in
+  unattended mode, for example, a diverged target branch, a pull request whose checks never start,
+  or an auto-merge that was refused. Now the integrator mails every such stop too, once for each
+  stop, and says what stopped and what it waits for (`content/skill-integrator.md`).
+- A stop arrives like a question: the conductor reports a window that waits for an answer, and
+  with the event file on, the stop is a `question` line of the kind `human-only`.
+- In unattended mode the mail of a question whose timer the integrator starts has the subject
+  `question timed`; the mail of a question that stays with the human keeps the subject `question`.
+  A question that was mailed as `question timed` and is left to the human in the end is mailed once
+  more, with the subject `question` (`docs/unattended-mode.md`).
+- The conductor's script reads the word only for the event file: with `conductorEvents` on, such a
+  question becomes a line of the kind `timed-question` with the time at which its timer ends; after
+  that, agents settle it in the human's place. Without the event file the word changes nothing.
+
+### Fixed
+
+- A run that a person starts no longer takes over the conductor window of the run before. Before,
+  at the first hand-over of such a run the script printed `closed conductor — window <id>` for the
+  window of the run before, and never reminded the person to close the conductor window that they
+  had opened themselves. Now it reminds them (E726).
+
+### Internal
+
+- `docs/architecture.md` lists the new source file `tools/conductor-events.ts`, and
+  `docs/agent-map.md` names the event file and the second way in which a conductor starts (E723,
+  E726).
+
+### Upgrading
+
+- You have to do nothing to keep working as before. Without `conductorEvents` no event file is
+  written, and no run is started from outside unless a program calls `agc conductor start`.
+- If you run waves under a conductor, expect more notices: the conductor now tells you about every
+  stop where the integrator waits for you, not only about its questions.
+- To follow runs from outside, set `conductorEvents` to `true` in the config file of the primary
+  checkout and read `docs/bridge-contract.md` first. The conductor's script reads the key from the
+  file in that checkout, not from the target branch. Where git tracks the file, merge the key into
+  the target branch before the run, so that the checkout holds it on every branch that the run
+  switches to. The whole text of every question leaves the machine with the program that reads the
+  event file, so decide where that program may send it.
+- To start runs from outside, have your program call `agc conductor start` in the version that is
+  registered in your host, because the sessions that the command opens get their texts from the
+  registered server (`docs/install.md`). Go through *Before the first start* in
+  `docs/bridge-contract.md` once while somebody is at the computer: the first time, macOS asks
+  whether one program may control iTerm2. Use a clone of its own for the runs, because `start`
+  moves the checkout forward and a clone holds one run at a time.
+- `start` needs what the conductor needs: Claude Code on macOS with iTerm2. So far it has been run
+  only by the tests, which stand in for the windows; nobody has started a run with it in a real
+  window yet, and no run has had the event file switched on. Try both on a small record before you
+  rely on them.
+- No adapter text changed, so the usual steps of an upgrade are enough (`docs/install.md`,
+  *Upgrade / pin a version*).
+- If you keep changed copies of agc's texts in `.current/`, compare them with this version, because
+  a copy keeps the old text. Changed is the guide for the integrator.
+
 ## [6.2.0] - 2026-12-26
 
 MINOR release. It ships 5 backlog tickets landed on `main` since v6.1.0. Release gate
