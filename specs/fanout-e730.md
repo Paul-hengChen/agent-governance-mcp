@@ -1,8 +1,8 @@
 # Fan-out: E730（清理本 repo 自己的 skill：刪一個、換一個、改五句）
-base: 3eac1642    integration branch: integ/e730
+base: a5cca3df    integration branch: integ/e730
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：等清單的 PR 合併後派工。一波、一條 lane。**
+**狀態：第 1 波進行中。一波、一條 lane。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-27-project-skills-cleanup.md」，2026-12-27）。票面以 `docs/tickets/E730.md` 與該討論紀錄的 Q1–Q9、*Settled while cutting* 1–11 為準、不重開。一波一個 PR 合進 `main`。發版與 E727、E728 不在本清單。
 
@@ -74,3 +74,6 @@ Q1、Q5 不需要情境（範圍，與不動 `agc-release-engineer`）。
 |---|---|---|---|
 | 2026-12-27 | 人類 | 核准票檔 E730（8 個情境）、波次表（第 1 波 E730，沒有相依）、`agc-research` 的新文字與裁決 Q1–Q9 | `docs/discussions/2026-12-27-project-skills-cleanup.md`（`## Approval`，spec-workshop 核准），commit `fb4c0d98` |
 | 2026-12-27 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單，`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e729.md` | 本整合者 session |
+| 2026-12-27 | 整合者 | 派工第 1 波：清單經 PR #529 合進 `main`（merge `a5cca3df`），`base:` 改為該 sha；`3eac1642` 的 CI run 52131921496 綠；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在，完成定義每列有票，信箱建好、監看 baseline 0）；用 `lane-launch.mjs` 啟動，一條 lane | 本整合者 session |
+| 2026-12-27 | 整合者 | cut 預審：e730（T-E730-01..03，S1–S8，lane commit `48ca2ed8`）第一次就 `close`；`check --cut` 0 out of bounds，沒有追加情境，不需要更新基準；略過 architect | e730 to-integrator#1 |
+| 2026-12-28 | 整合者 | lane 驗證：e730 @ `efb1a23f`，CI run 52135611471 綠，`fanout check` 21 檔 0 out of bounds，T-E730-01..03 的 PASS 證據相符（第 1 輪通過，全套 5476/5476），票檔只動 `status:`，S2–S8 的指令、`check:no-comments`、`check:md-tables` exit 0，role guide 只改票面的六處，沒有新發現，沒有審查意見 | e730 to-integrator#2 |
