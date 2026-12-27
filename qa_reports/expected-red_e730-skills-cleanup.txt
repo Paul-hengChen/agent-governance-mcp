@@ -1,2 +1,0 @@
-# git still tracks .claude/skills/agc-design-extract/SKILL.md; green once its removal is staged (T-E730-02)
-test/e178a-integrator-role.test.mjs | AC16: the paths tracked under .claude/ are exactly this repository's skills
