@@ -1,2 +1,5 @@
 {"ts":"2026-12-27T11:44:21.806Z","feature":"e729-role-guides","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"sonnet"}
 {"ts":"2026-12-27T11:45:51.261Z","feature":"e729-role-guides","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"sonnet"}
+{"ts":"2026-12-27T11:46:56.593Z","feature":"e729-role-guides","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"sonnet"}
+{"ts":"2026-12-27T11:47:18.684Z","feature":"e729-role-guides","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-27T11:48:03.344Z","feature":"e729-role-guides","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

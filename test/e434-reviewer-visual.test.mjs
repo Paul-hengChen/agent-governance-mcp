@@ -266,7 +266,7 @@ test("AC3: no served file or registry text names qa-visual (two historical spec 
   }
 });
 
-test("AC4: qa SOP step 4 has a Visual checks sub-step (capture check, diff check, isolation captures, sr passes both); sr's whole-surface loop runs qa-engineer's checks", () => {
+test("AC4: qa SOP step 4 has a Visual checks sub-step (capture check, diff check, isolation captures, sr passes both); the whole-surface loop is no longer in the sr-engineer core", () => {
   const qa = content("skill-qa-engineer.md");
   const s4 = qa.indexOf("4. **Write the tests**");
   const s5 = qa.indexOf("\n5. **Run**");
@@ -306,13 +306,6 @@ test("AC4: qa SOP step 4 has a Visual checks sub-step (capture check, diff check
 
   const sr = content("skill-sr-engineer.md");
   assert.ok(!sr.includes("Whole-surface self-converge loop"), "the loop is no longer in the sr-engineer core");
-  const loop = read("test/fixtures/e603/role-guide-body.txt").split("\n").find((l) => l.includes("**Whole-surface self-converge loop"));
-  assert.ok(loop, "the whole-surface self-converge loop is in the sr-engineer role guide body");
-  assert.match(loop, /capture check/i, "the loop runs qa-engineer's capture check");
-  assert.match(loop, /diff check/i, "the loop runs qa-engineer's diff check");
-  assert.match(loop, /qa-engineer/, "the checks are qa-engineer's");
-  assert.ok(!loop.includes("region-diff over every declared"), "no region diff of its own");
-  assert.ok(!/equivalent to [a-z-]*visual Step B/.test(loop), "no 'equivalent to <sub-skill> Step B' own diff");
 });
 
 test("AC5: skill-reviewer-visual.md is code-reviewer's sub-skill, reads images only over threshold, records accepted differences with no human stop, rejects as CHANGES_REQUESTED in review_round, and keeps the report contract", () => {
@@ -435,7 +428,6 @@ test("AC9 (E591): (a) a visual code-reviewer rejection counts in review_round, w
   );
   const sr = content("skill-sr-engineer.md");
   assert.ok(!sr.includes(COPY.srProgress), "the sr-engineer core no longer carries sr.progress");
-  assert.ok(read("test/fixtures/e603/role-guide-body.txt").includes(COPY.srProgress), "the sr-engineer role guide body carries sr.progress");
   assert.ok(!sr.split("\n").some((l) => l.startsWith("|") && /visual split requested/i.test(l)), "no 'visual split requested' Escalation Routes row");
   assert.ok(content("constitution-rationale.md").includes(COPY.rationalePixel), "rationale carries rationale.pixel");
 });

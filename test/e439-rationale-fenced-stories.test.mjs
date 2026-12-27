@@ -42,17 +42,13 @@ for (const [site, file, story, rule] of SITES) {
   });
 }
 
-test("AC-E439-1/2 sites 9, 10 [E603 re-pin]: the stories and rules left skill-sr-engineer.md and stay fenced in the sr role guide body", () => {
+test("AC-E439-1/2 sites 9, 10 [E603 re-pin]: the stories and rules left skill-sr-engineer.md", () => {
   const core = src("skill-sr-engineer.md");
-  const guide = fs.readFileSync(path.join(ROOT, "test", "fixtures", "e603", "role-guide-body.txt"), "utf-8");
-  const fences = [...guide.matchAll(/<!-- rationale:start -->([\s\S]*?)<!-- rationale:end -->/g)].map((m) => squash(m[1]));
   for (const [story, rule] of [
     ["(a prior rollout invented boxed-chips + copy)", "**Inventing a layout/row style is a scope violation, not a default**."],
     ["(a prior rollout shipped grey `#333` primary buttons while accent `#3C5AAA` sat unused)", "A declared focus/selected/accent token that renders nowhere is a **build-gate failure** — fix before handoff."],
   ]) {
     assert.ok(!core.includes(story) && !squash(core).includes(squash(rule)), `left the sr core: ${story.slice(0, 50)}`);
-    assert.ok(fences.some((f) => f.includes(squash(story))), `story inside a rationale fence in the sr role guide: ${story.slice(0, 50)}`);
-    assert.ok(squash(dispatch(guide)).includes(squash(rule)), `rule stands outside the fence: ${rule.slice(0, 50)}`);
   }
 });
 

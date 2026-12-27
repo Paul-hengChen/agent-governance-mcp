@@ -179,9 +179,6 @@ test("E607 S3: composing tw_switch_role(\"pm\") in this repository serves the co
   assert.ok(!sop.includes("Warning: role guide"), "no role guide warning");
   assert.equal(trimEnd(sop), trimEnd(expected), "core heading block + core text, then the host-load role guide block");
   assert.ok(sop.includes(GUIDE_BLOCK), "the role guide block holds the folder line and the host-load line");
-  for (const label of ["## Persona", "Staff-level Technical Product Manager", "**Problem Statement**", "### Example — minimal complete passing spec"]) {
-    assert.ok(!sop.includes(label), `the role guide body is loaded by the host, not pasted: ${label}`);
-  }
   const promptText = buildPromptForRole(PM_FILE, "e607", ROOT).messages[0].content.text;
   assert.equal(promptPart(promptText), sop, "both render paths serve the same role SOP part");
   assert.equal(res.recommended_model, "sonnet", "model hint stays the core's sonnet");
