@@ -177,7 +177,7 @@ The full pipeline, state machine and gate list: [docs/architecture.md](docs/arch
 |---|---|
 | Role prompts, `tw_*` tools and the server's gates | any MCP client; over HTTP only part of the gates ([docs/http-mode.md](docs/http-mode.md#notes)) |
 | Lanes run by hand (the integrator renders one prompt per lane for you to paste) | any MCP client that can work in a git worktree |
-| Automated waves (the conductor and the lane windows it opens) | Claude Code on macOS with iTerm2 installed (the windows open there), after you set `"cutApprovalAutoTier": { "manifest": true }` in `.current/.config.json` ([docs/config.md](docs/config.md#cutapprovalautotier--cut-approval-auto-tier-threshold-opt-in)) |
+| Automated waves (the conductor and the lane windows it opens) | Claude Code on a Mac with iTerm2, or on a Mac or Linux with tmux ([the windows](docs/config.md#the-windows--iterm2-or-tmux) open there), after you set `"cutApprovalAutoTier": { "manifest": true }` in `.current/.config.json` ([docs/config.md](docs/config.md#cutapprovalautotier--cut-approval-auto-tier-threshold-opt-in)) |
 | Shared state across machines | HTTP mode with SQLite storage, one server process per client ([docs/http-mode.md](docs/http-mode.md)) |
 
 ## Install
@@ -210,8 +210,8 @@ For a first look at the whole chain, take one small change and use `teamwork`.
 
 - `teamwork` — the full coordinator: it routes your request through the role chain.
 - `teamwork-lite` — solo mode for one-file edits, doc tweaks and questions; it writes no state.
-- `spec-workshop`, then `conductor` (Claude Code on macOS with iTerm2 installed) or `integrator` (anywhere else) — the
-  idea-to-merge flow above.
+- `spec-workshop`, then `conductor` (Claude Code on a Mac with iTerm2, or on a Mac or Linux with tmux) or
+  `integrator` (anywhere else) — the idea-to-merge flow above.
 
 In Claude Code the prompts appear as `/mcp__agent-governance-mcp__<name>`. Rules load only when you invoke a
 prompt. Before that, the server sends a session in a workspace with `.current/` only a short introduction: what
@@ -262,7 +262,8 @@ Each role's procedure is plain Markdown under `content/`.
 - **HTTP mode checks less and serves one client per process.** Role order, round caps and "only `code-reviewer`
   writes PASS" hold there too. The recorded approval, the list of failing tests and the run per scenario are
   checked only in the default file mode.
-- **Automated waves need macOS and iTerm2.** Elsewhere you run lanes by hand.
+- **Automated waves need iTerm2 on a Mac, or tmux on a Mac or on Linux.** Elsewhere you run lanes by hand. On Linux
+  the tmux windows were tested with a stand-in program only: no real run has been made there yet.
 - **Automated waves run without permission prompts.** The windows they open run commands without asking you and
   refuse any command that would still need a Yes or No.
 - **Part of the lane tooling is in Traditional Chinese.** That is the case for the lane rules in
