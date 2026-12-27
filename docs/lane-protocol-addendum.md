@@ -8,6 +8,7 @@
 - `agc` 在本 repo 不在 PATH 上，一律用 `node bin/agc-init.mjs` 呼叫（adopter 裝了套件後才有 `agc`），例如 `cd <primary> && node bin/agc-init.mjs feature start <ticket-slug> --base <base> --path <worktree>`。
 - worktree 建好之後，先在 worktree 裡跑 `npm run build`。
 - 要改相依套件：先 `rm node_modules`（只刪 symlink），再 `npm ci`；不要直接在 lane 裡跑 `npm ci` / `npm install`。
+- 各角色在本 repo 要守的常設規則與交接前的檢查，寫在它的 role guide：`.claude/skills/agc-<role>/SKILL.md`（`.current/.config.json` 的 `roleGuides`）。fan-out 清單給 lane 的說明與派工 brief 只寫這批票特有的事，不重抄 role guide 已有的規則。
 
 ## §2 檔案邊界
 
@@ -21,7 +22,7 @@
 - `.current/` 頂層要 commit 的例外只有兩個：`.current/tasks-index-receipt.json`（root `tasks.md` 索引的 receipt：遷移當下索引內容的雜湊，tracked）與 `.current/.config.json`（tracked 設定）。
 - 只看已追蹤檔案的檢查：`scripts/check-md-tables.mjs` 與 `scripts/check-doc-reads.mjs` 都只看 `git ls-files` 列出的 `.md` 檔，`scripts/check-bookkeeping.mjs` 只看已追蹤的 `specs/fanout-*.md`；還沒 commit 的檔案它們看不到。
 - 常駐測試釘歷史 SHA 的例外，範例見 `test/e432-judge-report-checks.test.mjs`（開頭的 `BASE_SHA` 檢查，與用到 `BASE` 的測試裡的 `t.skip`）。
-- code-reviewer 寫 PASS 前的全套依序是：`npm run pretest`（下一步的指令不經 npm，不會觸發 `pretest` hook，所以先跑）；`node scripts/test-lock.mjs -- node --test --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./scripts/scenario-results-node.mjs --test-reporter-destination=<file> test/*.test.mjs`（CI `Test` 步的兩組 reporter，`<file>` 是結果檔路徑）；`node scripts/check-scenario-tests.mjs --results <file>`。檢查器 exit 0 才能 PASS。不另跑一次全套（不用 `--run`，它會再跑一次全套）。
+- code-reviewer 寫 PASS 前要跑的全套順序寫在 code-reviewer 的 role guide：`.claude/skills/agc-code-reviewer/SKILL.md`。
 
 ## §5 信箱
 

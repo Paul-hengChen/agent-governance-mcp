@@ -141,9 +141,6 @@ test("E603 S2: composing tw_switch_role(\"sr-engineer\") in this repository serv
   assert.ok(!sop.includes("Warning: role guide"), "no role guide warning");
   assert.equal(trimEnd(sop), trimEnd(expected), "core heading block + core text, then the host-load role guide block");
   assert.ok(sop.includes(GUIDE_BLOCK), "the role guide block holds the folder line and the host-load line");
-  for (const body of ["Geometry Assertion", "Scoped Render Self-Check", "Security Checklist", "## Persona"]) {
-    assert.ok(!sop.includes(body), `the role guide body is loaded by the host, not pasted: ${body}`);
-  }
   const promptText = buildPromptForRole("skill-sr-engineer.md", "e603", ROOT).messages[0].content.text;
   assert.equal(promptPart(promptText), sop, "both render paths serve the same role SOP part");
   assert.equal(res.recommended_model, "opus", "model hint stays the core's opus");

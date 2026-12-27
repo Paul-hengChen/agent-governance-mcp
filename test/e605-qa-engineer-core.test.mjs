@@ -155,9 +155,6 @@ test("E605 S3: composing tw_switch_role(\"qa-engineer\") in this repository serv
   assert.ok(!sop.includes("Warning: role guide"), "no role guide warning");
   assert.equal(trimEnd(sop), trimEnd(expected), "core heading block + core text, then the host-load role guide block");
   assert.ok(sop.includes(GUIDE_BLOCK), "the role guide block holds the folder line and the host-load line");
-  for (const label of ["## Persona", "**Tests verify intent**", "**Security smoke cases**", "**Resident-test hygiene**", "**CI Runnability**"]) {
-    assert.ok(!sop.includes(label), `the role guide body is loaded by the host, not pasted: ${label}`);
-  }
   const promptText = buildPromptForRole(QA_FILE, "e605", ROOT).messages[0].content.text;
   assert.equal(promptPart(promptText), sop, "both render paths serve the same role SOP part");
   assert.equal(res.recommended_model, "opus", "model hint stays the core's opus");
