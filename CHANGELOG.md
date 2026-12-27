@@ -17,6 +17,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [6.3.0] - 2026-12-27
+
 MINOR release. It ships 4 backlog tickets landed on `main` since v6.2.0. Release gate
 `specs/release-cd-v6.3.0.md`. Semver: MINOR, because it adds the subcommand `agc conductor`, the
 command `start` of the conductor's script and the config key `conductorEvents`, and it removes no
