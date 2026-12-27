@@ -38,6 +38,8 @@ export declare const TRUST_KEY = "hasTrustDialogAccepted";
 export declare const FALLBACK_SETTING = "fallbackModel";
 export declare const AUTOCONTINUE_SETTING = "autoContinueAtUsageLimit";
 export declare const MANAGED_SETTINGS_FILE = "/Library/Application Support/ClaudeCode/managed-settings.json";
+export declare const LINUX_MANAGED_SETTINGS_FILE = "/etc/claude-code/managed-settings.json";
+export declare const WINDOW_DRIVER_SETTING = "agc.windowDriver";
 export type SignalCounts = Record<HostSignal, number>;
 export type FinishedHow = "lane report" | "batch stop" | "finish record";
 export declare const OUT: {
@@ -50,7 +52,12 @@ export declare const OUT: {
     refusedBusy: (pid: number) => string;
     queuedRequest: (flag: string, pid: number) => string;
     queuedBeforeRun: (iso: string) => string;
-    refusedIterm: string;
+    refusedNoWindowProgram: string;
+    refusedLinuxNoTmux: string;
+    refusedSetTmux: string;
+    refusedSetIterm: string;
+    refusedSetting: (value: string) => string;
+    refusedSystem: string;
     refusedTrust: string;
     refusedAutocontinue: (file: string) => string;
     refusedFallback: (file: string) => string;
@@ -150,6 +157,20 @@ export interface WindowDriver {
     exists(windowId: string): Promise<boolean>;
     close(windowId: string): Promise<void>;
 }
+export type WindowKind = "iterm2" | "tmux";
+export interface WindowFacts {
+    system: NodeJS.Platform;
+    iterm2: boolean;
+    tmux: boolean;
+    setting: string;
+}
+export type WindowChoice = {
+    ok: true;
+    kind: WindowKind;
+} | {
+    ok: false;
+    reason: string;
+};
 export interface HostPaths {
     claudeJson: string;
     userSettings: string;
@@ -181,7 +202,8 @@ export type GitRunner = (args: string[], cwd: string) => GitResult;
 export type AncestryFn = (branches: string[], repoRoot: string, ref: string) => LaneAncestryResult[];
 export interface LaunchDeps {
     driver: WindowDriver;
-    itermInstalled: () => boolean;
+    driverFor?: (primary: string) => WindowDriver;
+    windowFacts: (primary: string) => WindowFacts;
     host: HostPaths;
     featureStart: (req: FeatureStartRequest) => FeatureStartResult;
     clock: Clock;
@@ -320,7 +342,7 @@ export declare function startRefFor(m: Manifest, wave: number): string;
 export declare function shellQuote(s: string): string;
 export declare function launchCommand(worktree: string, name: string, kind?: LaunchWindowKind, options?: LaunchWindowOptions): string;
 export declare function sessionOpenCommand(command: string): string;
-export declare function runLaneLaunch(ctx: LaunchContext, deps: LaunchDeps, opts?: LaunchOptions): Promise<number>;
+export declare function runLaneLaunch(ctx: LaunchContext, hostDeps: LaunchDeps, opts?: LaunchOptions): Promise<number>;
 export declare function signalLines(contents: string): string[];
 export declare function signalCounts(contents: string): SignalCounts;
 export interface NewSignals {
@@ -342,15 +364,18 @@ export type StartOutcome = {
 export declare function startSession(driver: WindowDriver, clock: Clock, windowId: string, prompt: string, promptName?: string): Promise<StartOutcome>;
 export declare function closeWindow(driver: WindowDriver, clock: Clock, windowId: string): Promise<"closed" | "not closed">;
 export declare function featureStartArgv(installRoot: string, req: FeatureStartRequest): string[];
+export declare function chooseWindowDriver({ system, iterm2, tmux, setting }: WindowFacts): WindowChoice;
 export declare function hostRefusals(ctx: {
     primary: string;
     laneWorktrees: string[];
-}, deps: Pick<LaunchDeps, "itermInstalled" | "host">): string[];
+}, deps: Pick<LaunchDeps, "windowFacts" | "host">): string[];
 export type OsascriptRunner = (scriptLines: string[], args: string[]) => string;
 export declare const OSASCRIPT_TIMEOUT_MS = 30000;
 export declare const runOsascript: OsascriptRunner;
 export declare function createItermDriver(run?: OsascriptRunner): WindowDriver;
 export declare function itermInstalled(home?: string): boolean;
+export declare function readWindowFacts(primary: string): WindowFacts;
+export declare function createChosenDriver(facts: () => WindowFacts): WindowDriver;
 export declare const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket> [--source <\u51FA\u8655>]]";
 export declare const WAKE_WEEKLY_FLAG = "--wake-weekly";
 export declare const CLOSE_FINISHED_FLAG = "--close-finished";
@@ -361,6 +386,6 @@ export declare function parseLaneLaunchArgv(argv: string[]): {
     manifest: string;
     opts: LaunchOptions;
 } | undefined;
-export declare function createHostDeps(): LaunchDeps;
+export declare function createHostDeps(primary?: string): LaunchDeps;
 export declare function runLaneLaunchCli(argv: string[], deps: LaunchDeps): Promise<number>;
 //# sourceMappingURL=lane-launch.d.ts.map

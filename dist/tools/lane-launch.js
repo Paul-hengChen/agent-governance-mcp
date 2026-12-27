@@ -9,6 +9,7 @@ import { integrationBranchOf } from "./fanout-handoff.js";
 import { checkLaneAncestry } from "./join-precondition.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { parseTicketFile } from "./ticket-file.js";
+import { TMUX_TIMEOUT_MS, createTmuxDriver } from "./window-tmux.js";
 export const DEFAULT_LANE_LAUNCH_LIMIT = 3;
 export const LAUNCH_STATE_FILE = "agc-lane-launch.json";
 export const LAUNCH_LOCK_FILE = "agc-lane-launch.lock";
@@ -44,6 +45,8 @@ export const TRUST_KEY = "hasTrustDialogAccepted";
 export const FALLBACK_SETTING = "fallbackModel";
 export const AUTOCONTINUE_SETTING = "autoContinueAtUsageLimit";
 export const MANAGED_SETTINGS_FILE = "/Library/Application Support/ClaudeCode/managed-settings.json";
+export const LINUX_MANAGED_SETTINGS_FILE = "/etc/claude-code/managed-settings.json";
+export const WINDOW_DRIVER_SETTING = "agc.windowDriver";
 const SLOT_STATUSES = new Set(["running", "paused-weekly", "paused-stopped"]);
 const RESUME_STATUSES = new Set(["window-gone", "start-failed"]);
 export const OUT = {
@@ -56,7 +59,12 @@ export const OUT = {
     refusedBusy: (pid) => `another lane-launch run is active (pid ${pid}); stop it first`,
     queuedRequest: (flag, pid) => `lane-launch: queued ${flag} for the running lane-launch run (pid ${pid}); it handles the request on its next poll`,
     queuedBeforeRun: (iso) => `lane-launch: handling a request queued at ${iso}, before this run started`,
-    refusedIterm: "iTerm2 is not installed; only iTerm2 is supported",
+    refusedNoWindowProgram: "neither iTerm2 nor tmux is installed; the windows open in one of them",
+    refusedLinuxNoTmux: "tmux is not installed; on Linux the windows open only in tmux",
+    refusedSetTmux: `${WINDOW_DRIVER_SETTING} is tmux, and tmux is not installed`,
+    refusedSetIterm: `${WINDOW_DRIVER_SETTING} is iterm2, and iTerm2 is not installed`,
+    refusedSetting: (value) => `${WINDOW_DRIVER_SETTING} is "${value}"; it is iterm2 or tmux`,
+    refusedSystem: "on this system the launcher opens no windows; it opens them on macOS and on Linux",
     refusedTrust: 'the primary checkout has no trust entry of its own in ~/.claude.json; run claude once in the primary checkout and choose "Yes, I trust this folder"',
     refusedAutocontinue: (file) => `${file} sets autoContinueAtUsageLimit; remove it (a project or local settings file that sets it turns automatic continue off)`,
     refusedFallback: (file) => `${file} sets fallbackModel; remove it (a lane never switches its role's model)`,
@@ -1379,7 +1387,8 @@ function enqueueOrRefuse(ctx, deps, opts, lockFile, busy) {
     return undefined;
 }
 const LOCK_ATTEMPTS = 3;
-export async function runLaneLaunch(ctx, deps, opts = {}) {
+export async function runLaneLaunch(ctx, hostDeps, opts = {}) {
+    const deps = { ...hostDeps, driver: hostDeps.driverFor?.(ctx.primary) ?? hostDeps.driver };
     const text = fs.readFileSync(ctx.manifestPath, "utf8");
     const config = loadConfig(ctx.primary);
     const waveDone = resolveWaveDoneAt(ctx.primary);
@@ -1596,10 +1605,28 @@ function fallbackSet(file) {
     const v = settings[FALLBACK_SETTING];
     return !(v === null || v === "" || (Array.isArray(v) && v.length === 0));
 }
+export function chooseWindowDriver({ system, iterm2, tmux, setting }) {
+    const refuse = (reason) => ({ ok: false, reason });
+    if (system !== "darwin" && system !== "linux")
+        return refuse(OUT.refusedSystem);
+    const value = setting.trim();
+    if (value === "tmux")
+        return tmux ? { ok: true, kind: "tmux" } : refuse(OUT.refusedSetTmux);
+    if (value === "iterm2")
+        return iterm2 ? { ok: true, kind: "iterm2" } : refuse(OUT.refusedSetIterm);
+    if (value !== "")
+        return refuse(OUT.refusedSetting(value));
+    if (system === "darwin" && iterm2)
+        return { ok: true, kind: "iterm2" };
+    if (tmux)
+        return { ok: true, kind: "tmux" };
+    return refuse(system === "linux" ? OUT.refusedLinuxNoTmux : OUT.refusedNoWindowProgram);
+}
 export function hostRefusals(ctx, deps) {
     const out = [];
-    if (!deps.itermInstalled())
-        out.push(OUT.refusedIterm);
+    const choice = chooseWindowDriver(deps.windowFacts(ctx.primary));
+    if (!choice.ok)
+        out.push(choice.reason);
     if (!hasTrustEntry(deps.host.claudeJson, ctx.primary))
         out.push(OUT.refusedTrust);
     const dirs = [...new Set([ctx.primary, ...ctx.laneWorktrees])];
@@ -1652,6 +1679,33 @@ export function createItermDriver(run = runOsascript) {
 export function itermInstalled(home = os.homedir()) {
     return process.platform === "darwin" &&
         [path.join("/Applications", "iTerm.app"), path.join(home, "Applications", "iTerm.app")].some(isDir);
+}
+export function readWindowFacts(primary) {
+    return {
+        system: process.platform,
+        iterm2: itermInstalled(),
+        tmux: spawnSync("tmux", ["-V"], { stdio: "ignore", timeout: TMUX_TIMEOUT_MS }).status === 0,
+        setting: spawnSync("git", ["config", "--get", WINDOW_DRIVER_SETTING], { cwd: primary, encoding: "utf8" }).stdout ?? "",
+    };
+}
+export function createChosenDriver(facts) {
+    let held;
+    const chosen = () => {
+        if (held !== undefined)
+            return held;
+        const choice = chooseWindowDriver(facts());
+        if (!choice.ok)
+            throw new Error(choice.reason);
+        held = choice.kind === "tmux" ? createTmuxDriver() : createItermDriver();
+        return held;
+    };
+    return {
+        open: async (command) => chosen().open(command),
+        contents: async (windowId) => chosen().contents(windowId),
+        writeText: async (windowId, text, newline) => chosen().writeText(windowId, text, newline),
+        exists: async (windowId) => chosen().exists(windowId),
+        close: async (windowId) => chosen().close(windowId),
+    };
 }
 export const LANE_LAUNCH_USAGE = "usage: node scripts/lane-launch.mjs <manifest> [--wake-weekly] [--close-finished | --relaunch <lane> | --resume-ruled <lane> <ticket> [--source <出處>]]";
 export const WAKE_WEEKLY_FLAG = "--wake-weekly";
@@ -1719,16 +1773,19 @@ function pidAlive(pid) {
         return e.code === "EPERM";
     }
 }
-export function createHostDeps() {
+export function createHostDeps(primary = process.cwd()) {
     const home = os.homedir();
+    const managedSettings = process.platform === "linux" ? LINUX_MANAGED_SETTINGS_FILE : MANAGED_SETTINGS_FILE;
+    const driverFor = (clone) => createChosenDriver(() => readWindowFacts(clone));
     return {
-        driver: createItermDriver(),
-        itermInstalled: () => itermInstalled(home),
+        driver: driverFor(primary),
+        driverFor,
+        windowFacts: readWindowFacts,
         host: {
             claudeJson: path.join(home, ".claude.json"),
             userSettings: path.join(home, ".claude", "settings.json"),
-            managedSettings: MANAGED_SETTINGS_FILE,
-            managedDropInDir: path.join(path.dirname(MANAGED_SETTINGS_FILE), "managed-settings.d"),
+            managedSettings,
+            managedDropInDir: path.join(path.dirname(managedSettings), "managed-settings.d"),
         },
         featureStart: (req) => {
             const r = spawnSync(process.execPath, featureStartArgv(INSTALL_ROOT, req), { cwd: req.primary, encoding: "utf8" });

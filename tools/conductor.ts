@@ -15,9 +15,9 @@ import {
 import { isManifestClosed, parseManifest, resolveWorktree, splitRow, type DispatchableLane } from "./fanout-manifest.js";
 import { parseWaveTable } from "./fanout-waves.js";
 import {
-  OUT as LAUNCH_OUT, WAKE_LINE, branchTip, closeWindow, createHostDeps, createItermDriver, hasFinishRecord, heldLanes,
+  OUT as LAUNCH_OUT, WAKE_LINE, WINDOW_DRIVER_SETTING, branchTip, closeWindow, createChosenDriver, createHostDeps, hasFinishRecord, heldLanes,
   hostRefusals, laneStoppedTickets, launchCommand, launchStatePaths, oldSlashLine, parseMailboxMessages, readLaunchState,
-  resolveLaunchContext, runLaneLaunch, sendText, startSession, type Clock, type GitRunner, type LaunchDeps,
+  readWindowFacts, resolveLaunchContext, runLaneLaunch, sendText, startSession, type Clock, type GitRunner, type LaunchDeps,
   type LaunchState, type MailboxMessage, type WindowDriver,
 } from "./lane-launch.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
@@ -63,7 +63,10 @@ const DASH = "—";
 
 const LAUNCHER_FIX: ReadonlyMap<string, string> = new Map([
   [LAUNCH_OUT.refusedTier, '; fix: the human sets "cutApprovalAutoTier": { "manifest": true } in .current/.config.json — the conductor never sets it'],
-  [LAUNCH_OUT.refusedIterm, "; fix: install iTerm2 — the launcher opens lane windows only there"],
+  [LAUNCH_OUT.refusedNoWindowProgram, "; fix: install iTerm2 or tmux"],
+  [LAUNCH_OUT.refusedLinuxNoTmux, "; fix: install tmux"],
+  [LAUNCH_OUT.refusedSetTmux, `; fix: install tmux, or run git config --unset ${WINDOW_DRIVER_SETTING}`],
+  [LAUNCH_OUT.refusedSetIterm, `; fix: install iTerm2 on a Mac, or run git config --unset ${WINDOW_DRIVER_SETTING}`],
 ]);
 const orDash = (v: string | null | undefined): string => v ?? DASH;
 
@@ -305,7 +308,7 @@ export function conductorRun(primary: string, target: string): ConductorRun {
   return { target, config: loadConfig(primary) };
 }
 
-export function launcherRefusals(primary: string, host: Pick<LaunchDeps, "itermInstalled" | "host">): string[] {
+export function launcherRefusals(primary: string, host: Pick<LaunchDeps, "windowFacts" | "host">): string[] {
   const tier = loadConfig(primary).cutApprovalAutoTier?.manifest !== true ? [LAUNCH_OUT.refusedTier] : [];
   return [...tier, ...hostRefusals({ primary, laneWorktrees: [] }, host)];
 }
@@ -1478,7 +1481,10 @@ export function createConductorHostDeps(): ConductorDeps {
     return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   };
   return {
-    driver: createItermDriver(),
+    driver: createChosenDriver(() => {
+      const ctx = resolveConductorContext(process.cwd(), git);
+      return readWindowFacts("error" in ctx ? process.cwd() : ctx.primary);
+    }),
     clock: { now: () => Date.now(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
     git,
     prState: (pr, cwd, host) => (host === "azure-devops" ? azPrState(pr, cwd) : ghPrState(pr, cwd)),
