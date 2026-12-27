@@ -1,2 +1,5 @@
 {"ts":"2026-12-27T16:52:00.820Z","feature":"e727-tmux-driver","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"sonnet"}
 {"ts":"2026-12-27T16:54:07.661Z","feature":"e727-tmux-driver","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"sonnet"}
+{"ts":"2026-12-27T16:55:04.264Z","feature":"e727-tmux-driver","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"sonnet"}
+{"ts":"2026-12-27T16:55:25.555Z","feature":"e727-tmux-driver","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-27T17:10:29.549Z","feature":"e727-tmux-driver","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
