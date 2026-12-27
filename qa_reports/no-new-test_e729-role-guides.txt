@@ -1,0 +1,16 @@
+# e729-role-guides — no new test: every scenario of docs/tickets/E729.md is verified by a command. The round takes assertions on frozen copies of the old guides out of existing test files; what stays is green before and after. code-reviewer runs each command.
+S1 | no automated test — command scenario (cmp of the sr-engineer guide with the approved text); a test reads no document
+S2 | no automated test — command scenario (cmp of the qa-engineer guide with the approved text); a test reads no document
+S3 | no automated test — command scenario (cmp of the code-reviewer guide with the approved text); a test reads no document
+S4 | no automated test — command scenario (cmp of the pm guide with the approved text); a test reads no document
+S5 | no automated test — command scenario (cmp of the architect guide with the approved text); a test reads no document
+S6 | no automated test — command scenario (grep of the lane addendum); a test reads no document
+S7 | no automated test — command scenario (grep of the lane addendum); a test reads no document
+S8 | no new test — command scenario on test/e329-integrator-sop-followups.test.mjs
+S9 | no new test — command scenario on test/e393-builder-judge-core.test.mjs
+S10 | no new test — command scenario on test/e434-reviewer-visual.test.mjs
+S11 | no new test — command scenario on test/e438-origin-fenced-labels.test.mjs
+S12 | no new test — command scenario on test/e439-rationale-fenced-stories.test.mjs
+S13 | no new test — command scenario on test/phase-0-5-sop.test.mjs
+S14 | no new test — command scenario on the five composing tests (e603, e605, e606, e607, e609)
+S15 | no new test — command scenario (git ls-files and grep for the deleted frozen copy)

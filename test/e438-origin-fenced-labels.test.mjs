@@ -69,8 +69,6 @@ test("AC-E438-3: each new reference name matches a heading that exists in the di
   assert.match(constitution, /\*\*Design-sourced assets\*\*/, "Constitution §1 Design-sourced assets heading");
   const files = fs.readdirSync(path.join(ROOT, "content")).filter((f) => f.endsWith(".md"));
   for (const f of files) assert.ok(!src(f).includes("*Scoped Render Self-Check*"), `${f} cites no removed sr step`);
-  const srGuide = fs.readFileSync(path.join(ROOT, "test", "fixtures", "e603", "role-guide-body.txt"), "utf-8");
-  assert.match(dispatch(srGuide), /\*\*Scoped Render Self-Check\*\*/, "sr role guide Scoped Render Self-Check heading survives (its label is fenced)");
 });
 
 test("AC-E438-1/2 (E435): lines E435 rewrites keep their origin fences and carry no bare label in the dispatch bundle", () => {

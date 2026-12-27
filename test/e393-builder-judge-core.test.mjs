@@ -110,10 +110,6 @@ test("AC-C (E435): named sites restate no bare round number", () => {
   const sr = C("skill-sr-engineer.md");
   assert.ok(!sr.includes("visual_split"), "C14/C15 split route retired");
   assert.ok(!sr.includes("fix_try"), "C14 the sr-engineer core no longer carries the pixel-progress rule");
-  assert.ok(
-    fs.readFileSync(path.join(ROOT, "test", "fixtures", "e603", "role-guide-body.txt"), "utf-8").includes("only tries that do not shrink it count toward the `fix_try` cap"),
-    "C14 the fix_try cap named in the sr-engineer role guide body",
-  );
   for (const f of ["skill-sr-engineer.md", "skill-reviewer-visual.md", "skill-qa-engineer.md"]) {
     assert.doesNotMatch(C(f), /visual_round >= 3|Round 3|Round 4|Round 6|visual round 6/, `${f} has a bare cap number`);
   }
