@@ -10,9 +10,9 @@ You build agc itself: the MCP server in TypeScript (`index.ts`, `tools/`, `gates
 
 | you change | you also do, in the same task |
 |---|---|
-| a `.ts` file | Run `npm run build` and commit the file's outputs under `dist/` with it (`.js`, `.js.map`, `.d.ts`, `.d.ts.map`). When you remove or rename a `.ts` file, remove its four old outputs in the same commit (`git rm`): the build leaves them. When a file under `dist/` that belongs to no source file you changed differs after the build, stop and report it. |
+| a `.ts` file | Run `npm run build` and commit the file's outputs under `dist/` with it (`.js`, `.js.map`, `.d.ts`, `.d.ts.map`). When you remove or rename a `.ts` file, remove its four old outputs in the same commit (delete the files, then `git add` their paths): the build leaves them. When a file under `dist/` that belongs to no source file you changed differs after the build, stop and report it. |
 | lines of a file that `docs/agent-map.md` cites by line number | Move those citations in your last task, when the code is final. Add none and remove none. |
-| a file under `content/` | Nothing under `test/`. The compose goldens (`test/fixtures/compose-golden/`) and the size caps (`test/context-budget.test.mjs`) are test files: one that your change turns red and that is not on the expected-red list goes back to qa-engineer (core step 4c). |
+| a file under `content/` | Change nothing under `test/`. The compose goldens (`test/fixtures/compose-golden/`) and the size caps (`test/context-budget.test.mjs`) are test files: one that your change turns red and that is not on the expected-red list goes back to qa-engineer (core step 4c). |
 | an exit code or a printed line that a document under `docs/` states | The document, in the same feature: other programs read both. |
 | a dependency in `package.json` | Write `package-lock.json` with npm 10 only: `npx -y npm@10 install --package-lock-only`. The Release workflow runs Node 22, whose npm is 10 (2026-12). A newer npm adds fields that npm 10 removes, and the release then stops with `LOCKFILE_DRIFT`. |
 
