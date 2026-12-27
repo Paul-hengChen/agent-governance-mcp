@@ -1,0 +1,76 @@
+# Fan-out: E730（清理本 repo 自己的 skill：刪一個、換一個、改五句）
+base: 3eac1642    integration branch: integ/e730
+target: main
+mailbox: ../agent-governance-mcp-lanes/_mailbox
+**狀態：等清單的 PR 合併後派工。一波、一條 lane。**
+
+範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-27-project-skills-cleanup.md」，2026-12-27）。票面以 `docs/tickets/E730.md` 與該討論紀錄的 Q1–Q9、*Settled while cutting* 1–11 為準、不重開。一波一個 PR 合進 `main`。發版與 E727、E728 不在本清單。
+
+## 派工前核對（整合者，2026-12-27）
+
+- `main` = `origin/main` = `3eac1642`（PR #528），寫清單時該 sha 的 CI run 52131921496 還在跑；`git status` 只有未追蹤的 `docs/drafts/`（人類的草稿，不 commit）；`git worktree list` 只有 primary；`../agent-governance-mcp-lanes/_mailbox` 是空的；沒有 `feat/*` 或 `integ/*` 的本機 branch，沒有開著的 PR。`target` 取自 `agc-conductor.json` 的 `main`。
+- primary handoff 停在 `release-cd-v6.3.0`（PASS）；drift：任務清單比 handoff 多 6 個舊 release task，人類已裁決忽略，不 sync。無人值守模式的四個條件都成立（`unattendedAfterMinutes` = `30`、`prAutoMerge` = `true`、`waveDoneAt` 是預設的 `merged`、由調節器執行）。
+- 已結案清單 `specs/fanout-e729.md` 與本清單同一 commit 刪除；它的待人類決定項目帶進本清單的收尾回報。
+- 票檔：`status` 是 `not started`、`needs device or person` 是 `no`，`check-tickets` 1 檔 8 個情境 0 問題；九個允許路徑都是已追蹤的檔案，沒有要新建的檔。
+- 票的行號以 `2da6af57` 為準；到 `3eac1642` 只多了討論紀錄、`agc-research` 的核准文字、票檔與 `docs/backlog.md` 一列，九個檔都沒有動。
+- `3eac1642` 上 build 無差異，`npm audit --audit-level=high`、`check:agent-map`、`check:no-comments`、`check:bookkeeping`、`check:tickets`、`check:md-tables` 都 exit 0。
+
+### 讀者測試
+
+- 依據是討論紀錄 *Trial*：整張票套在 `2da6af57` 的複本上，全套 5476 個測試全過；只改測試清單、還沒刪 skill 的狀態只有 `AC16` 一個紅。整合者沒有重跑全套。
+- 整合者在 `3eac1642` 上另外搜尋：`test`、`scripts`、`tools`、`bin`、`.github` 裡沒有檔案提到兩份 fixture 副本；`.claude/` 的路徑清單只有 `test/e178a-integrator-role.test.mjs` 比對；另外五個測試檔只從 server 讀 role guide 的 front matter，本票不動它。
+- S2–S8 的指令在 `3eac1642` 上各跑一次，全部 exit 1（還沒做）。
+
+## Lanes
+
+| lane | 票 | branch | worktree | 擁有 | 禁止 | 範圍切線 | 相依 | 波次 | approval |
+|---|---|---|---|---|---|---|---|---|---|
+| e730 | E730 | feat/e730-skills-cleanup | ../agent-governance-mcp-lanes/e730 | `.claude/skills/agc-design-extract/SKILL.md`、`.claude/skills/agc-research/SKILL.md`、`.claude/skills/agc-code-reviewer/SKILL.md`、`.claude/skills/agc-sr-engineer/SKILL.md`、`.claude/skills/agc-pm/SKILL.md`、`.claude/skills/agc-qa-engineer/SKILL.md`、`test/e178a-integrator-role.test.mjs`、`test/fixtures/e611/design-extract-body.txt`、`test/fixtures/e613/research-body.txt`、`specs/e730-*.md`、`.current/e730/**`、`qa_reports/`、`review_reports/` | 擁有欄以外的所有檔案，含 `.claude/skills/agc-release-engineer/**`、`.claude/skills/agc-architect/SKILL.md`、其他票檔、`docs/**`、`specs/fanout-*.md`、`CLAUDE.md`、`content/**`、`tools/**`、`scripts/**`、`dist/**`、`package.json`、`package-lock.json`、其他 `test/**` | 做：E730——刪掉 `agc-design-extract`、把 `agc-research` 換成已核准的文字、改四份 role guide 的五個句子、拿掉測試清單的一列、刪兩份沒有讀者的 fixture（情境以 `docs/tickets/E730.md` 為準）。不做：`agc-release-engineer`、role guide 的其他句子、已完成的票檔、E727、E728。 | 無 | 1 |  |
+
+## 所有權重劃（相對於 lane-protocol 預設與補充規則）
+
+- 沒有併 lane、沒有拆票：一張票一條 lane，擁有欄 = 票的 allowed paths 加 lane bookkeeping；lane 自己的票檔是隱含 bookkeeping。
+- 沒有動到共享生成物：`content/**`、compose golden、`test/context-budget.test.mjs`、`docs/agent-map.md`、`dist/**` 都不得有差異。
+
+### 交給 lane 的 PM（只寫這張票特有的事）
+
+- **分工**：qa-engineer 改 `test/e178a-integrator-role.test.mjs` 並刪兩份 fixture（S1 的測試、S2）；sr-engineer 改六個 `SKILL.md`（S1 的刪檔、S3–S8）。S2 的實作就是 qa-engineer 的 task，AC 表照實寫，不另外湊 sr task。
+- **預期紅燈只有一個**：`AC16: the paths tracked under .claude/ are exactly this repository's skills`，到 sr-engineer 把刪除 stage 之後才綠。測試標題不改，也不另寫新測試。
+- **刪檔**：刪工作區的檔案，再 `git add <該路徑>`；不用 `git rm`。lane 開工時載入的 sr-engineer 指南第 13 行還寫 `git rm`，以票為準（那一句正是本票要改的）。資料夾一起消失時 git 會印 `could not open directory` 的警告，刪除照樣 stage。
+- **`agc-research` 逐字複製**：用一個 `cp` 從 `docs/discussions/2026-12-27-project-skills-cleanup/agc-research.md` 複製，不重打、不改字；覺得文字有錯就回報。
+- **五個句子**：只換票面表格中間欄的字，同一行的其他字不動。
+- **approval 留空（manifest tier）**：cut 經整合者信箱預審 `close` 後，coordinator 照憲法 §3.1 manifest tier 核准，`pending_notes` 行是 `cut-approved: manifest-tier (specs/fanout-e730.md, Decisions 2026-12-27)`。cut 的信件 `type: proposal`，`re:` 含 `cut`（例如 `re: cut e730`）。
+
+## 完成定義 → 票
+
+| 完成定義條目 | 由哪張票讓它成立 | 同一波？ |
+|---|---|---|
+| S1、S2（Q2、Q7） | e730 | ✓（第 1 波） |
+| S3（Q3、Q6） | e730 | ✓（第 1 波） |
+| S4–S7（Q4、Q8） | e730 | ✓（第 1 波） |
+| S8（Q9） | e730 | ✓（第 1 波） |
+| 合併後 build 無差異、audit、各項 `check:*`、票的指令情境 exit 0、CI 綠 | 整合者（5b） | ✓ |
+| done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 整合者（5c） | ✓ |
+| `## 接手步驟` 與結案，狀態行以「已結案」開頭 | 整合者（6） | ✓ |
+
+Q1、Q5 不需要情境（範圍，與不動 `agc-release-engineer`）。
+
+## 整合後（整合者自己的 commit／接線）
+
+- merge 後 `node scripts/merge-invariants.mjs`；build 與 `npm run agent-map` 確認無差異。
+- 沒有拆出的接線票。討論紀錄 *Seen on the way* 的九點由人類決定，列進待人類決定。
+
+## 合併順序
+
+1. 第 1 波：`integ/e730` 自當時的 `main` 開 ← `--no-ff` e730 → 檢查、記帳 commit → `finish e730 --shipped --base integ/e730` → `fanout.mjs handoff --closing`、結案 → push、CI、PR、auto-merge → pull `main`、`git branch -d` → 回報調節器 wave-done。
+
+## Dispatch pins
+
+- e730：`pm=sonnet`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
+
+## Decisions
+
+| 日期 | 裁決者 | 內容 | 出處 |
+|---|---|---|---|
+| 2026-12-27 | 人類 | 核准票檔 E730（8 個情境）、波次表（第 1 波 E730，沒有相依）、`agc-research` 的新文字與裁決 Q1–Q9 | `docs/discussions/2026-12-27-project-skills-cleanup.md`（`## Approval`，spec-workshop 核准），commit `fb4c0d98` |
+| 2026-12-27 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單，`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e729.md` | 本整合者 session |
