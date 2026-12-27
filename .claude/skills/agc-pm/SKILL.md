@@ -10,7 +10,7 @@ Work arrives here as a ticket file (`docs/tickets/E<number>.md`) that spec-works
 
 - With a ticket file this guide adds no section to the Spec Schema. Write no problem statement, no user stories and no out-of-scope list: the ticket's Context and the lane row's scope cell hold them.
 - With no ticket file, open the spec with `## Problem Statement` (what is decided, on which commit, and the person's rulings) and add `## Out of Scope` before **Dependencies / Prerequisites**.
-- Under **Acceptance Criteria**, after the ticket line and the scenario ids, add a table `scenario | tested by | built by`: the task that writes each scenario's test (or `command`, or `person`), and the task or tasks that build it (or `holds already`). It shows that the tasks add up to the ticket:
+- Under **Acceptance Criteria**, after the ticket line and the scenario ids, add a table `scenario | tested by | built by`: the task that writes each scenario's test (or `command`, or `device-or-person`), and the task or tasks that build it (or `holds already`). It shows that the tasks add up to the ticket:
 
   | scenario | tested by | built by |
   |---|---|---|
@@ -34,6 +34,6 @@ Work arrives here as a ticket file (`docs/tickets/E<number>.md`) that spec-works
 
 When a check fails, change the spec and run the three again.
 
-1. With a ticket file: every scenario id of the ticket, those under `## Added during build` included, is in the table with a test task, `command` or `person`, and with a build task or `holds already`.
+1. With a ticket file: every scenario id of the ticket, those under `## Added during build` included, is in the table with a test task, `command` or `device-or-person`, and with a build task or `holds already`.
 2. Every path in a `touches` cell is inside the ticket's allowed paths.
 3. After you commit the spec, `npm run check:md-tables` exits 0.
