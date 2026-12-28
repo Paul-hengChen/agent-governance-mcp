@@ -2,7 +2,7 @@
 base: 3585ecde    integration branch: integ/e731-e733
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E731、E732、E733）派工中；沒有後續波次。**
+**狀態：已結案 2026-12-28。第 1 波（E731、E732、E733）經 `integ/e731-e733` 合進 `main`，三張票都 `done`，尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-28-release-preparation-ci-checks-and-tool-error-text.md」，2026-12-28）。票面以 `docs/tickets/E731.md`、`docs/tickets/E732.md`、`docs/tickets/E733.md` 與該討論紀錄的 Q1–Q3、*Settled while cutting* 1–20 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -66,6 +66,30 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e731、e732、e733：`pm=sonnet`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 3585ecd
+- 目標分支對 origin：一致
+- git status：1 項：?? docs/drafts/
+- worktree：primary（main ← integ/e731-e733 @ bd765be）
+- lane-status：primary（main ← integ/e731-e733 @ bd765be）release-cd-v6.4.0／PASS／code-reviewer，hop 4，commits 0，dirty
+### 已結案
+- 第 1 波：E731、E732、E733 三條 lane 經 `integ/e731-e733` 合併，沒有新發現要開票。lane merge：e733 `a95e21e2`、e731 `c637d176`、e732 `02a95b08`；lane CI run 52282934701、52276497367、52285622223 與整合層 CI run 52286661689 都綠。
+- lane 紀錄在 `.current/history/2026-12/e731/`、`e732/`、`e733/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 審查：e731 第 1 輪通過；e733 第 2 輪通過（第 1 輪缺「git 不能執行」的情境）；e732 第 3 輪通過（前兩輪都是測試缺口，實作沒有改）。追加情境 21 個：E731 S5、E732 S14–S29、E733 S9–S12，都是票的 Context 已定的行為或本 repo 既有的規則。
+- 做的角色自己決定的事：E731 在 standard error 那行的字句是 `agc tool <name> threw: <stack>`；E732、E733 錯誤行的字句由 PM 定。
+- code-reviewer 的意見（不開票）：E733 兩則 optional——`dist/` 下四種結尾都沒有的檔案，若 repo 根目錄剛好追蹤 `undefined.ts` 就不會被報；只從 index 移除的建置檔會印兩行。E732 一則 recommended——沒有測試守住「兩個票號之間夾了別的字就不算範圍」，程式現在是對的；三則 optional——`--has` 的大小寫、相對路徑的 `--file` 沒有測試，`--tickets` 清單帶空格時報缺票而不是拒絕。
+- 沒有驗過的：新的 dry run 還沒有在 GitHub runner 上跑過，第一次是下一次發版的 gate 合併之後。
+### 待人類決定
+- 什麼時候發版：E731、E732、E733 都是 `done`、還沒發版，沒有待人工驗收的票。發版照新的發版 skill，從準備階段開始。
+- issue #535（E732、E733）與 #539（E731）要不要結案：討論紀錄寫明本批不寫 tracker，兩個 issue 都還開著。
+- 討論紀錄 *Seen on the way* 1：dry run 要不要改用只能讀的 token，讓它本身就推不上去；沒有開票。
+- `docs/drafts/release-rehearsal-6.4.0` 是 6.4.0 手動演練留下的草稿，E732 合併後用不到，要不要刪由人類決定。
+- 這次執行沒有把任何 pull request 當成人類的回答，也沒有代理裁決。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -81,3 +105,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-28 | 整合者 | lane 驗證：e733 @ `54ad67e8`，CI run 52282934701 綠（`Check built output`、`Check document tables` 在 Node 20、22 都通過），`fanout check` 21 檔 0 out of bounds，T-E733-01..05 的 PASS 證據相符（第 1 輪因一個情境缺口退回，第 2 輪通過，全套 5525/5525），票檔只動 lane 可以改的部分、追加 S9–S12，S6–S8 的指令 exit 0，沒有新發現；兩則 optional 意見不開票，列在接手步驟 | e733 to-integrator#3 |
 | 2026-12-28 | 整合者 | lane 驗證：e732 @ `eb117f88`，CI run 52285622223 綠，`fanout check` 30 檔 0 out of bounds，T-E732-01..08 的 PASS 證據相符（前兩輪因測試缺口退回，實作沒有改；第 3 輪通過，全套 5541/5541），票檔只動 lane 可以改的部分、追加 S14–S29，S11、S12 的指令 exit 0，沒有新發現；一則 recommended、三則 optional 意見不開票，列在接手步驟 | e732 to-integrator#2 |
 | 2026-12-28 | 整合者 | 合併第 1 波：e733 `a95e21e2`、e731 `c637d176`、e732 `02a95b08`，都沒有衝突，merge-invariants PASS；合併後 build 與 `npm run agent-map` 無差異，audit、`check:dist`、`check:agent-map`、`check:no-comments`、`check:bookkeeping`、`check:tickets`、`check:md-tables`、`--cites`、`agc check` exit 0，六個指令情境 exit 0；合併前沒有新的人類回答，`cap` 0／10 | 本整合者 session |
+| 2026-12-28 | 整合者 | 收尾第 1 波並結案：整合層 CI run 52286661689 綠（ce3d7bce）；e733、e731、e732 依序 `finish --shipped`，視窗、worktree、branch、信箱都已移除，沒有配號；roll-up：16 task，hop e731 4、e732 10、e733 8，審查退回 e731 0 次、e732 2 次、e733 1 次，都在上限內；中途因用量上限停過一次，恢復後接續，沒有重做；沒有代理裁決，沒有把任何 pull request 當成人類的回答，`cap` 0／10 | 本整合者 session |
