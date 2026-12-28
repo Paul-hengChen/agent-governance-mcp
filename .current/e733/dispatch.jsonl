@@ -1,2 +1,5 @@
 {"ts":"2026-12-28T08:36:20.324Z","feature":"e733-ci-checks","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"sonnet"}
 {"ts":"2026-12-28T08:38:09.181Z","feature":"e733-ci-checks","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"sonnet"}
+{"ts":"2026-12-28T08:39:03.945Z","feature":"e733-ci-checks","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"sonnet"}
+{"ts":"2026-12-28T08:39:26.816Z","feature":"e733-ci-checks","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-28T08:40:54.406Z","feature":"e733-ci-checks","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
