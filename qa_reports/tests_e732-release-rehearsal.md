@@ -67,3 +67,26 @@ Also changed in `test/e405-release-workflow.test.mjs`: AC-W5 follows the new ste
 - `test/e732-check-entry.test.mjs` | S21 — A draft is read whole, and a blank draft or a missing change log is one fault: module not found: check-entry.mjs is not built yet
 
 20 red tests. S11 and S12 are not automated tests.
+
+## Review round 1
+
+The review named five refusals that no scenario states and no test holds. S22 to S26 are added by the test author under *Added during build*, one test each, in the two existing files (the dispatch brief names them). No existing scenario or test changed.
+
+These five tests are green at once, because the built code already behaves so. They are not on the red list, which stays as the record of the first round.
+
+Each was seen red with its refusal taken out, in a scratch copy of the commit (`agc trial`) in which both `test/e732-*.test.mjs` files ran. In every run the named test was the only red one (19 passed, 1 failed).
+
+| taken out | red test |
+|---|---|
+| `check-entry.mjs`: a citation that resolves to the directory above the repository | S22 |
+| `check-entry.mjs`: a citation that resolves to a file outside the repository | S22 |
+| `check-entry.mjs`: an option given twice, for both options, for `--file` alone and for `--tickets` alone (three runs) | S23 |
+| `check-entry.mjs`: a value that begins with `--` | S24 |
+| `check-entry.mjs`: the stop when `git rev-parse --show-toplevel` fails (the current directory taken as the root) | S25 |
+| `release.mjs`: `--no-push` given twice | S26 |
+
+Open interface details decided here: a wrong command line, and a run outside a git repository, print nothing to standard output; S25 compares with the error git itself prints in that directory, so it does not depend on the language of git.
+
+To take the refusals out, the test author read `check-entry.mjs` and `parseArgs` of `release.mjs`. The scenarios rest on the Context of the ticket and the findings of the review.
+
+Not covered, and not named by the review: an option whose value is the empty string (`--has ""`). The ticket does not say whether that counts as a value.
