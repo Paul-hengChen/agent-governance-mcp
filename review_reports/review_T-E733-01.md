@@ -41,3 +41,35 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — S1 to S11 are met and their tests fail on wrong results, but the script's could-not-run outcome is in no scenario, no string row and no test.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E733-01, T-E733-02, T-E733-03, T-E733-04, T-E733-05
+
+## Summary
+Judged on the whole diff. Since round 1: scenario S12, its string row and its test, and a staged-rename state in the S4 test; no source, workflow or document outside the lane's records changed.
+
+## AC Completeness
+S1 to S11 — implemented — as in round 1; the files they cite are unchanged
+S12 — implemented — scripts/check-dist.mjs:48-53; test/e733-check-dist.test.mjs, the S12 test
+
+## Correctness
+ok — the required finding of round 1 is closed: the spec has the string row, the ticket has S12, and its test goes red in scratch copies when the exit code is 0 or 1, the message is gone, the reason is gone or cut to its first line, the message goes to standard output, or the closing line for a fault is printed too.
+ok — the two recommended findings of round 1 are closed: the string row says that the message is not joined into one line, which is what the code does, and the S4 test goes red without `--no-renames`.
+optional — scripts/check-dist.mjs:31 — stands from round 1: for a file with none of the four endings the lookup becomes `undefined.ts`, so a tracked root file of that name would hide the fault.
+optional — scripts/check-dist.mjs:21-26 — stands from round 1: a built file that is removed from the index alone and still on disk gets two lines; the exit code is right.
+
+## Quality
+ok
+
+## Architecture
+ok
+
+## Security
+ok
+
+## Performance
+ok
+
+## Verdict
+APPROVED — S1 to S12 are met, each automated scenario has a test that fails on a wrong result, and no finding blocks it.
