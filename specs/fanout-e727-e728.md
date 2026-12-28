@@ -2,7 +2,7 @@
 base: d59b2b77    integration branch: integ/e727-e728
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E727）、第 2 波（E728）都已合併 2026-12-28，沒有後續波次；等人類驗收 E728 的 S16（在第二個 repo 用 tmux 真的跑一次），驗收之後才結案。**
+**狀態：已結案 2026-12-28。兩個波次（E727、E728）都經 `integ/e727-e728` 合進 `main`，兩張票都 `done`，E728 的 S16 由人類驗收；尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-27-tmux-window-driver.md」，2026-12-28）。票面以 `docs/tickets/E727.md`、`docs/tickets/E728.md` 與該討論紀錄的 B1–B2、Q2–Q9、*Settled while cutting* 1–27 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -50,8 +50,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|
 | `docs/tickets/E727.md` 的 S1–S20（Q6、Q7、Q9） | e727 | ✓（第 1 波） |
 | CI 與發版 workflow 裝了 tmux，全套在 Ubuntu 上是綠的（Q7） | e727 | ✓（第 1 波） |
-| `docs/tickets/E728.md` 的 S1–S15、S17（Q5、Q6、Q9） | e728 | 第 2 波 |
-| `docs/tickets/E728.md` 的 S16：真的用 tmux 跑完一次（Q8） | e728；人類在第 2 波合併之後驗收 | 第 2 波之後 |
+| `docs/tickets/E728.md` 的 S1–S15、S17（Q5、Q6、Q9） | e728 | ✓（第 2 波） |
+| `docs/tickets/E728.md` 的 S16：真的用 tmux 跑完一次（Q8） | e728；人類在第 2 波合併之後驗收 | ✓（人類 2026-12-28 驗收） |
 | 合併後 build 無差異、audit、各項 `check:*`、票的指令情境 exit 0、CI 綠 | 整合者（5b） | 每一波 |
 | done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 整合者（5c） | 每一波 |
 | `## 接手步驟`；S16 驗收過之後才結案，狀態行以「已結案」開頭 | 整合者（6） | 每一波 |
@@ -114,3 +114,5 @@ B1、B2、Q2、Q4 不需要情境（範圍、第二個 repo、留給之後的討
 | 2026-12-28 | 整合者 | lane 驗證：e728 @ `7b04c2d4`，CI run 52159043522 綠，`fanout check` 48 檔 0 out of bounds，T-E728-01..10 的 PASS 證據相符（第 1 輪就通過，全套 5517/5517），票檔只動 lane 可以改的部分，S11、S13–S15、S17 的指令 exit 0，沒有新發現；三則 optional 意見不開票，列在接手步驟；票停在 `stopped — awaiting manual verification`（S16，裁決 Q8 是人類的檢查，不模擬） | e728 to-integrator#2 |
 | 2026-12-28 | 整合者 | 合併第 2 波：e728 `2078c506`，沒有衝突，merge-invariants PASS；只剩人類檢查的 lane 照無人值守模式先合併，票的狀態不變；合併後 build 與 `npm run agent-map` 無差異，audit、`check:agent-map`、`check:no-comments`、`check:bookkeeping`、`check:tickets`、`check:md-tables`、`--cites` exit 0；合併前沒有新的人類回答，`cap` 0／10 | 本整合者 session |
 | 2026-12-28 | 整合者 | 收尾第 2 波：整合層 CI run 52159798255 綠；e728 `finish --shipped`，視窗、worktree、branch、信箱都已移除，沒有配號；roll-up：10 task／hop 6／退回 0 次，在上限內；沒有後續波次，清單留著等人類驗收 S16，不結案 | 本整合者 session |
+| 2026-12-28 | 人類 | 驗收 E728：E728 驗收通過 | reply #1 |
+| 2026-12-28 | 整合者 | 結案：接手核對 exit 0（0 DIFF、3 MOVED）；依 reply #1 把 E728 改成 `done`、backlog 改完成標記、清單結案；真實執行的證據只有人類的回覆，整合者沒有另外核對那次執行；沒有開 lane，沒有改程式；`cap` 0／10 | 本整合者 session |
