@@ -17,6 +17,153 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+MINOR release. It ships 4 backlog tickets landed on `main` since v6.3.0. Release gate
+`specs/release-cd-v6.4.0.md`. Semver: MINOR, because it adds tmux as a second program in which the
+windows of a run open, on a Mac and on Linux, and the switch `agc.windowDriver` in git's config
+that chooses between iTerm2 and tmux, and it removes no tool, prompt, role, parameter or gate. No
+handoff or other schema version changes, so nothing is migrated. A Mac with iTerm2 goes on opening
+iTerm2 windows until its clone sets the switch. One thing changes what a run does without any
+setting: on a Mac without iTerm2 and on Linux the conductor and the lane launcher always refused
+for the missing iTerm2, and where tmux is installed that reason is gone and they open tmux windows.
+That holds for the lane launcher that an `integrator` session runs too: where it gave you prompts
+to paste, it can now open the lanes of a wave itself. On Linux only the suite tried the tmux
+windows, with a small program in place of Claude Code: no real run has been made there yet. Read
+*Upgrading* at the end of this entry.
+
+### Added — the windows of a run open in iTerm2 or in tmux (E727, E728)
+
+- Every window of a run (the conductor's, the integrators' and the lanes') was an iTerm2 window, so
+  automated waves needed a Mac with iTerm2. Now the lane launcher and the conductor's script open
+  them in iTerm2 or in tmux, one kind for all the windows of a clone (`docs/config.md`, *The
+  windows — iTerm2 or tmux*).
+- The machine decides. A Mac with iTerm2 opens iTerm2 windows, also when tmux is installed. A Mac
+  without iTerm2, and Linux, open tmux windows. tmux counts as installed when `tmux -V` runs and
+  exits 0 within 30 seconds.
+- A switch comes before the machine: the key `agc.windowDriver` in git's own config, with the value
+  `tmux` or `iterm2` in lower case. `git config agc.windowDriver tmux`, run in the clone, makes it
+  open tmux windows, and `git config --unset agc.windowDriver` gives the choice back to the
+  machine. Git never tracks its config, and the primary checkout and every worktree of the clone
+  read the same value. A value in your global git config counts for each of your clones, and a
+  clone's own value comes before it. agc reads no key of the workspace's config file and no
+  environment variable of its own for the kind.
+- The lane launcher takes the kind of the clone that its manifest is in, and the conductor's script
+  that of the clone it is run in. Do not change the switch while a run is under way: agc cannot
+  read or close a window of the other kind. Such a window is never taken for one that is gone, so
+  no lane is opened a second time beside it.
+- A tmux window is one session on a tmux server of agc's own: every call names the socket `agc`
+  and reads no tmux config file. So agc never touches the sessions of your own tmux, and your tmux
+  settings cannot change what agc's windows do. The id of a window is the name of its session,
+  `agc-` and eight hex digits, for example `agc-3f9c12ab`; it is the id in agc's lines.
+- To see the windows, run `tmux -L agc ls`. To look at one and type into it, run
+  `tmux -L agc attach -t <id>`, and leave it with `Ctrl+B`, then `d`. To close one by hand, run
+  `tmux -L agc kill-session -t <id>`. When your shell sets `TMUX_TMPDIR`, put `env -u TMUX_TMPDIR`
+  before these commands: agc's server keeps its socket in tmux's own directory under `/tmp`.
+- Nothing is typed to open a tmux window. agc starts a session in your home directory whose program
+  is your login shell with the command as its argument, so the shell reads the start files that a
+  new terminal window reads, runs the command and leaves. No shell waits behind the program of a
+  window: when the program ends, the window is gone.
+- Of the variables of the command that started agc's tmux server, such a window gets these ten at
+  the most, each only when that command has it, and no other: `HOME`, `USER`, `LOGNAME`, `SHELL`,
+  `PATH`, `TMPDIR`, `LANG`, `LC_ALL`, `LC_CTYPE` and `SSH_AUTH_SOCK`. The start files of the login
+  shell add their own and may change these. So `claude` has to be on the `PATH` of that shell, and
+  a login or a token has to come from a file or from the shell's start files.
+- agc asks tmux for a window 200 columns wide and 50 lines high. A window takes the size of the
+  terminal that attaches to it and keeps that size, so use a terminal of 80 columns or more: agc
+  reads lines of the screen.
+- Ctrl+Z is held back in a window that you attached to with `tmux -L agc attach`: tmux shows the
+  line `Ctrl+Z is off in an agc window`, and the program of the window gets no key. Claude Code
+  would suspend itself there, and the window would be lost. With `tmux -CC` the key is not held
+  back: do not press it there.
+- What agc types reaches the program of a window as it is: a long text goes in pieces, a `;` at the
+  end of a text is kept, a line feed inside a text stays a line feed, and a window that a person
+  left in tmux's copy mode is taken out of that mode first.
+- Every call to tmux has a time limit of 30 seconds. A window counts as gone only when tmux itself
+  says that the session or its server is not there; every other failure is an error.
+- The iTerm2 windows work as before: their code did not change.
+
+### Changed — what the conductor and the lane launcher say and read (E728)
+
+- The refusal `iTerm2 is not installed; only iTerm2 is supported` is gone. In its place the lane
+  launcher and the conductor's commands give one of six reasons:
+  `neither iTerm2 nor tmux is installed; the windows open in one of them` on a Mac,
+  `tmux is not installed; on Linux the windows open only in tmux`,
+  `agc.windowDriver is tmux, and tmux is not installed`,
+  `agc.windowDriver is iterm2, and iTerm2 is not installed`,
+  `agc.windowDriver is "<value>"; it is iterm2 or tmux` for any other value that is not empty, and
+  `on this system the launcher opens no windows; it opens them on macOS and on Linux` on every
+  other system, Windows included. The conductor's commands add a fix to each of the first four, for
+  example `; fix: install tmux, or run git config --unset agc.windowDriver`. A program that looked
+  for the old sentence has to look for the new ones.
+- On Linux the check before a start, which refuses while a settings file of Claude Code sets
+  `fallbackModel`, reads the managed settings from `/etc/claude-code/managed-settings.json` and
+  from the JSON files of the directory `managed-settings.d` beside it. On macOS it reads the files
+  it read before.
+- The introduction that a client gets when it connects names the new condition: the conductor needs
+  Claude Code on a Mac with iTerm2, or on a Mac or Linux with tmux
+  (`content/server-introduction.md`). `README.md` says the same in its table of what runs where, in
+  its list of prompts and in its limits.
+- `docs/bridge-contract.md`, *Before the first start*: the item for iTerm2 is now for iTerm2 or
+  tmux, and `tmux` has to be on the `PATH` of the program that calls `start`. Two items are new:
+  the user is not root, because Claude Code refuses to run without permission prompts for root; and
+  with tmux a login comes from a file or from the shell's start files, because a tmux window does
+  not get the calling program's environment. agc checks neither of the two. tmux windows need no
+  screen, and macOS does not ask for its permission to control another program; a Mac with nobody
+  signed in at the screen was not tried. The text of the reason
+  `conductor window not opened: <why>` did not change; the contract's advice for it now covers
+  tmux beside iTerm2.
+
+### Internal
+
+- The suite opens real tmux sessions, on sockets of its own, so `npm test` needs tmux. Both
+  workflows install it before they run the suite (`.github/workflows/ci.yml`,
+  `.github/workflows/release.yml`), and `CONTRIBUTING.md` says so. Without tmux those tests fail
+  with `tmux is not installed`; none is skipped (E727).
+- `docs/architecture.md` lists the new source file `tools/window-tmux.ts`, and `docs/agent-map.md`
+  follows the code (E727, E728).
+- The five role guides of this repository under `.claude/skills/` hold its own rules and checks
+  for the work on agc itself, and `docs/lane-protocol-addendum.md` points to them instead of
+  repeating them (E729). The skill left from a deleted role,
+  `.claude/skills/agc-design-extract/SKILL.md`, is deleted, `.claude/skills/agc-research/SKILL.md`
+  holds this repository's own way of doing research, and five sentences of the guides are corrected
+  (E730). None of this is a text that agc serves to the roles of your workspace.
+
+### Upgrading
+
+- On a Mac with iTerm2 you have to do nothing: the windows are iTerm2 windows as before.
+- On a Mac without iTerm2 and on Linux, the conductor and the lane launcher refused until now.
+  Where tmux is installed they no longer refuse for that reason: once the other start conditions
+  hold (`docs/config.md`, *The conductor — what it reads*), a run that you start opens tmux
+  windows. Like the iTerm2 windows, they run commands without asking and refuse a command that
+  would still need a Yes / No answer.
+- On those machines the way by hand changes with it. An `integrator` session that you start with
+  `fan-out <record>` runs the lane launcher. Until now the launcher refused there, and the
+  integrator gave you one prompt per lane to paste. Where tmux is installed and the launcher's
+  other conditions hold (`cutApprovalAutoTier.manifest` is `true` among them), the launcher now
+  opens the lanes of the wave in tmux windows itself. You get prompts to paste only where it still
+  refuses. Nothing starts before you start a run or an integrator.
+- To have tmux windows on a Mac that has iTerm2, run `git config agc.windowDriver tmux` in the
+  clone, between two runs and never during one.
+- Before the first run in tmux windows, read *The windows — iTerm2 or tmux* in `docs/config.md`.
+  In short: `claude` is on the `PATH` of your login shell; your logins, to Claude Code and to the
+  pull-request tool, come from files or from the shell's start files; the user is not root; and
+  the terminal that you attach has 80 columns or more. agc checks none of these four, so no start
+  is refused when one of them is missing.
+- What was tried. The suite opens real tmux sessions that run a small program in place of Claude
+  Code; it ran with the tmux 3.6a of Ubuntu 26.04 and with tmux 3.8a on a Mac. On a Mac that has
+  iTerm2, with the switch set to `tmux`, a person made one whole run in tmux windows and accepted
+  it before this release. Where the machine chooses tmux by itself, on a Mac without iTerm2 and on
+  Linux, no real run has been made yet.
+- agc names no lowest version of tmux. In a trial during the work, tmux 3.2a, the version of
+  Ubuntu 22.04, opened a window that nobody is attached to 80 by 23 instead of 200 by 50, and two
+  of the driver's tests failed there; no run was tried with it. Try a small record before you rely
+  on tmux windows.
+- If a program of yours starts runs with `agc conductor start`, read *Before the first start* in
+  `docs/bridge-contract.md` again: five of its items are new or changed.
+- No adapter text changed, so the usual steps of an upgrade are enough
+  (`docs/install.md` (context, not changed), *Upgrade / pin a version*).
+- If you keep changed copies of agc's texts in `.current/`, compare them with this version, because
+  a copy keeps the old text. Changed is the introduction, in one sentence.
+
 ## [6.3.0] - 2026-12-27
 
 MINOR release. It ships 4 backlog tickets landed on `main` since v6.2.0. Release gate
