@@ -150,3 +150,45 @@ test("S21 — A draft is read whole, and a blank draft or a missing change log i
   fs.rmSync(path.join(root, "CHANGELOG.md"));
   assertFaults(run(root, "--tickets", "E1", "--has", "MINOR"), [NO_ENTRY]);
 });
+
+test("S22 — A context citation that points out of the repository is a fault", () => {
+  const { base, root } = mkRepo("- beside `../outside.md` (context, not changed) and `../` (context, not changed)");
+  fs.writeFileSync(path.join(base, "outside.md"), "outside\n");
+  assertFaults(run(root, "--tickets", "none"),
+    ["`../outside.md` (context, not changed) does not exist", "`../` (context, not changed) does not exist"]);
+});
+
+test("S23 — --tickets or --file given twice is a wrong command line", () => {
+  const { base, root } = mkRepo(), draft = path.join(base, "draft.md");
+  fs.writeFileSync(draft, `${GOOD}\n`);
+  assertPasses(run(root, "--tickets", "none", "--file", draft));
+  for (const args of [["--tickets", "none", "--tickets", "none"], ["--tickets", "none", "--file", draft, "--file", draft]]) {
+    const r = run(root, ...args);
+    assertUsage(r, `${args.at(-2)} given twice`);
+    assert.equal(r.out, "");
+  }
+});
+
+test("S24 — An option followed by another option has no value", () => {
+  const { root } = mkRepo();
+  for (const args of [["--tickets", "none", "--has", "--also"], ["--tickets", "none", "--also", "--has"], ["--tickets", "--has"]]) {
+    const r = run(root, ...args);
+    assertUsage(r, args.join(" "));
+    assert.equal(r.out, "", args.join(" "));
+  }
+});
+
+test("S25 — Outside a git repository there is nothing to check", () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "e732-no-repo-"))), draft = path.join(dir, "draft.md");
+  cleanup.push(dir);
+  fs.writeFileSync(draft, "- one (E1)\n");
+  const git = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf-8", env: ENV, timeout: 60_000 });
+  assert.notEqual(git.status, 0, "no git repository holds the directory");
+  assert.notEqual(git.stderr.trim(), "");
+  for (const args of [["--tickets", "none"], ["--tickets", "none", "--file", draft]]) {
+    const r = run(dir, ...args);
+    assert.equal(r.code, 2, r.out + r.err);
+    assert.ok(r.err.includes(git.stderr.trim()), r.err);
+    assert.equal(r.out, "");
+  }
+});

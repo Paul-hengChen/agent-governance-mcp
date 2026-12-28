@@ -192,3 +192,12 @@ test("S14 — A second rehearsal in the same checkout ends at the same line", as
   assert.equal(remoteBranch(fx), "", "the remote has no release branch");
   assert.equal(lastLine(r.out), REHEARSED);
 });
+
+test("S26 — --no-push given twice is a wrong command line", async () => {
+  const fx = await started(), before = head(fx);
+  const r = await run(fx, [...prepareArgs(fx), "--no-push", "--no-push"]);
+  assert.equal(r.code, 2, lastLine(r.err));
+  assert.match(lastLine(r.err), /^RELEASE_STOP USAGE: /);
+  assert.deepEqual(r.calls, [], "no command ran");
+  assert.equal(head(fx), before);
+});

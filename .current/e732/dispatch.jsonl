@@ -10,3 +10,4 @@
 {"ts":"2026-12-28T09:03:31.920Z","feature":"e732-release-rehearsal","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-28T09:04:04.832Z","feature":"e732-release-rehearsal","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-28T10:33:08.279Z","feature":"e732-release-rehearsal","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-28T10:33:49.933Z","feature":"e732-release-rehearsal","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

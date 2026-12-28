@@ -27,6 +27,11 @@ Test-file placement: the dispatch brief names the two files to re-pin and pre-au
 | S19 | `test/e732-check-entry.test.mjs` | S19 — Words that only look like a ticket id are not one |
 | S20 | `test/e732-check-entry.test.mjs` | S20 — --has and --also count each time, a text is no pattern, and both names of a renamed file are changed files |
 | S21 | `test/e732-check-entry.test.mjs` | S21 — A draft is read whole, and a blank draft or a missing change log is one fault |
+| S22 | `test/e732-check-entry.test.mjs` | S22 — A context citation that points out of the repository is a fault |
+| S23 | `test/e732-check-entry.test.mjs` | S23 — --tickets or --file given twice is a wrong command line |
+| S24 | `test/e732-check-entry.test.mjs` | S24 — An option followed by another option has no value |
+| S25 | `test/e732-check-entry.test.mjs` | S25 — Outside a git repository there is nothing to check |
+| S26 | `test/e732-prepare-no-push.test.mjs` | S26 — --no-push given twice is a wrong command line |
 
 S18 to S21 are added by the test author: the Context of the ticket decides these cases and no scenario stated them.
 
