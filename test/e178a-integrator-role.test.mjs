@@ -299,7 +299,9 @@ test("AC16: the paths tracked under .claude/ are exactly this repository's skill
   const expected = [
     ".claude/skills/agc-architect/SKILL.md", ".claude/skills/agc-code-reviewer/SKILL.md",
     ".claude/skills/agc-pm/SKILL.md", ".claude/skills/agc-qa-engineer/SKILL.md", ".claude/skills/agc-release-engineer/SKILL.md",
-    ".claude/skills/agc-release-engineer/references/release-cd.md", ".claude/skills/agc-release-engineer/scripts/gh-compat.mjs",
+    ".claude/skills/agc-release-engineer/references/manual-fallback.md", ".claude/skills/agc-release-engineer/references/preparing-a-release.md",
+    ".claude/skills/agc-release-engineer/references/release-cd.md", ".claude/skills/agc-release-engineer/references/release-gate-spec.md",
+    ".claude/skills/agc-release-engineer/scripts/check-entry.mjs", ".claude/skills/agc-release-engineer/scripts/gh-compat.mjs",
     ".claude/skills/agc-release-engineer/scripts/release.mjs", ".claude/skills/agc-release-engineer/scripts/verify-release.mjs",
     ".claude/skills/agc-research/SKILL.md", ".claude/skills/agc-sr-engineer/SKILL.md",
   ];
