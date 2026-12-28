@@ -2,8 +2,8 @@
 schema_version: 18
 active_feature: "e732-release-rehearsal"
 status: "In_Progress"
-last_updated: "2026-12-28T10:40:22.696Z"
-last_agent: "qa-engineer"
+last_updated: "2026-12-28T10:48:03.725Z"
+last_agent: "sr-engineer"
 cut_approved: true
 dispatch_pins:
   pm: "sonnet"
@@ -12,12 +12,12 @@ dispatch_pins:
   code-reviewer: "opus"
   qa-engineer: "opus"
 evidence_schema: 4
-next_role: "sr-engineer"
-dispatched_at: "2026-12-28T10:40:22.696Z"
+next_role: "code-reviewer"
+dispatched_at: "2026-12-28T10:48:03.725Z"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
 review_round: 1
-hop_count: 5
+hop_count: 6
 review_rounds_total: 1
 ---
 # Handoff State
@@ -26,10 +26,10 @@ review_rounds_total: 1
 - (none)
 
 ## Pending & Handoff Notes
-- qa-engineer: e732-release-rehearsal tests ready — 0 red; report qa_reports/tests_e732-release-rehearsal.md (section Review round 1)
-- S22 to S26 added under Added during build, a test each for the five refusals of review round 1; green at once, and each seen red in a scratch copy with its refusal taken out. The red list is unchanged: it is the record of the first round.
-- Full suite on the committed tree: 5538 passed, 0 failed. npm audit: no high or critical finding.
-- Nothing to build is expected: the review found the implementation right.
+- sr-engineer: re-checked after code-reviewer Round 1 — T-E732-01 to T-E732-08; nothing to build, no source, test or document changed in this hop
+- Both test/e732-*.test.mjs files: 20 passed, 0 failed, S22 to S26 among them. Full suite with its build: 5538 passed, 0 failed, 0 skipped.
+- The commands of S11 and S12 exit 0. npm audit --audit-level=high exits 0 (1 low, 6 moderate). check:md-tables OK. Lane bounds: 29 files changed, 0 out of bounds.
+- Open, from the test report: the ticket does not say whether an empty string counts as the value of an option (--has ""); left as it is.
 - The new dry run has not run on a GitHub runner.
 
 ---
