@@ -286,3 +286,8 @@ _(No active tasks — ready for the next feature.)_
 - [x] T-RELCD16-01 [P0] qa-engineer: write qa_reports/tests_release-cd-v6.2.0.md listing AC1-AC9 as command scenarios with proof: verbatim + qa_reports/no-new-test_release-cd-v6.2.0.txt; run no probe, write no verdict; hand off to sr-engineer | depends_on: none
 - [x] T-RELCD16-02 [P0] sr-engineer: confirm nothing to build (no code, test, content or doc change), hand off to code-reviewer | depends_on: T-RELCD16-01
 - [x] T-RELCD16-03 [P0] code-reviewer: execute every AC proof AC1-AC8 (AC Execution Log; Expected-Red Diff skipped-no-manifest), verify coordinator-written CHANGELOG entry (AC8), PASS over T-RELCD16-01..03, AC9 read-back | depends_on: T-RELCD16-02
+
+## release-cd-v6.4.0
+- [x] T-RELCD18-01 [P0] qa-engineer: test report listing AC1-AC9 as command scenarios + no-new-test record, hand off to sr-engineer | depends_on: none
+- [x] T-RELCD18-02 [P0] sr-engineer: confirm nothing to build, hand off to code-reviewer | depends_on: T-RELCD18-01
+- [x] T-RELCD18-03 [P0] code-reviewer: execute every AC proof, verify CHANGELOG entry, PASS, AC9 read-back | depends_on: T-RELCD18-02
