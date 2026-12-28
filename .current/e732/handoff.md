@@ -1,9 +1,10 @@
 ---
 schema_version: 18
 active_feature: "e732-release-rehearsal"
-status: "In_Progress"
-last_updated: "2026-12-28T09:02:59.068Z"
-last_agent: "sr-engineer"
+status: "FAIL"
+last_updated: "2026-12-28T10:33:08.278Z"
+blocking_reason: "Test defect: five refusals of check-entry.mjs and release.mjs have no scenario and no test that fails without them"
+last_agent: "code-reviewer"
 cut_approved: true
 dispatch_pins:
   pm: "sonnet"
@@ -12,13 +13,14 @@ dispatch_pins:
   code-reviewer: "opus"
   qa-engineer: "opus"
 evidence_schema: 4
-next_role: "code-reviewer"
-dispatched_at: "2026-12-28T09:02:59.068Z"
+next_role: "qa-engineer"
+dispatched_at: "2026-12-28T10:33:08.278Z"
+review_verdict: "CHANGES_REQUESTED"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
-review_round: 0
-hop_count: 3
-review_rounds_total: 0
+review_round: 1
+hop_count: 4
+review_rounds_total: 1
 ---
 # Handoff State
 
@@ -26,10 +28,8 @@ review_rounds_total: 0
 - (none)
 
 ## Pending & Handoff Notes
-- sr-engineer: T-E732-04, T-E732-05, T-E732-06, T-E732-07, T-E732-08 ready for code review (commits 9dad6cf9, b2d00d6c, 7de43386, 761f84e7)
-- Full suite on the committed tree at 761f84e7: 5533 run, 5533 passed, 0 failed, exit 0; all 20 tests of the red-test list are green. The tree was clean after the build, dist/ included.
-- S11 and S12 run as the ticket gives them: exit 0 each. npm audit --audit-level=high exit 0 (1 low, 6 moderate); check:md-tables exit 0; the map's citations hold; fanout check: 0 out of bounds.
-- check-entry.mjs, cases the ticket leaves open: --tickets or --file given twice, and a value that begins with --, are a wrong command line (exit 2), as in release.mjs; outside a git repository it exits 2 with the git error; a reason line stands before the usage line; a range is not read across a line break, so list items are not joined.
+- code-reviewer: test defect — five refusals have no scenario and no test: in check-entry.mjs a context citation out of the repository, --tickets or --file given twice, a value that begins with --, a run outside a git repository; in release.mjs --no-push given twice. Add them under Added during build, a test each; the built code already behaves so, so the new tests are green at once.
+- review_report: review_reports/review_T-E732-01.md
 - The new dry run has not run on a GitHub runner.
 
 ---
