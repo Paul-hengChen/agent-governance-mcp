@@ -207,5 +207,6 @@ test("S29 — A lightweight tag counts, and a change that is not committed does 
   const { root, put } = mkRepo("- see `docs/a.md` and `docs/b.md`", { tag: false });
   G(root, "tag", "v1.0.0", "HEAD~2");
   put("docs/b.md", "b, changed and not committed\n");
+  G(root, "add", "docs/b.md");
   assertFaults(run(root, "--tickets", "none"), ["`docs/b.md` is cited but not changed"]);
 });

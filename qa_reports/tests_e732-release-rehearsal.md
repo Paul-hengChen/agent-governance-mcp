@@ -32,6 +32,9 @@ Test-file placement: the dispatch brief names the two files to re-pin and pre-au
 | S24 | `test/e732-check-entry.test.mjs` | S24 — An option followed by another option has no value |
 | S25 | `test/e732-check-entry.test.mjs` | S25 — Outside a git repository there is nothing to check |
 | S26 | `test/e732-prepare-no-push.test.mjs` | S26 — --no-push given twice is a wrong command line |
+| S27 | `test/e732-check-entry.test.mjs` | S27 — Two ids name a range only when neither has a letter and the second is the greater |
+| S28 | `test/e732-check-entry.test.mjs` | S28 — A run from a subdirectory reads the files from the root of the repository |
+| S29 | `test/e732-check-entry.test.mjs` | S29 — A lightweight tag counts, and a change that is not committed does not |
 
 S18 to S21 are added by the test author: the Context of the ticket decides these cases and no scenario stated them.
 
@@ -90,3 +93,38 @@ Open interface details decided here: a wrong command line, and a run outside a g
 To take the refusals out, the test author read `check-entry.mjs` and `parseArgs` of `release.mjs`. The scenarios rest on the Context of the ticket and the findings of the review.
 
 Not covered, and not named by the review: an option whose value is the empty string (`--has ""`). The ticket does not say whether that counts as a value.
+
+## Review round 2
+
+The review named three gaps, all in `test/e732-check-entry.test.mjs`. Each is closed, and no source file changed:
+
+- S10, an unknown option: the test now gives the unknown option a value (`--nonsense x`), so the refusal of a missing value cannot answer in its place. The scenario is unchanged.
+- A range whose second id has a letter: S27, new.
+- A context citation of a file that exists, run from a subdirectory: S28, new.
+
+The check of both `test/e732-*.test.mjs` files for the same pattern (a test that passes because something else answers in place of what it names) found:
+
+- S15, `E9–E8`: no number lies between the two, so a script that read a range in either order passed as well. S27 holds it with `E12–E9`.
+- Two cases the Context decides and no scenario stated: a lightweight tag counts (`git describe --tags`), and a change that is not committed does not (`<tag>..HEAD`). S29, new; its change is staged, so neither the working tree nor the index can stand in for the commits.
+
+S6 was read for the same pattern: each of its command lines has every argument its phase needs, so no other refusal can answer for the switch.
+
+### How it was checked
+
+A script took out or changed one condition at a time in a scratch copy of the commit (`agc trial`) and ran the test file of that source: 45 changes of `check-entry.mjs` and 9 of the `--no-push` lines of `release.mjs`. With the tests as the second review found them, these stayed green; now:
+
+| changed in `check-entry.mjs` | red test |
+|---|---|
+| the refusal of an unknown option taken out | S10 |
+| the check of a letter on the second id taken out | S27 |
+| a range read in either order | S27 |
+| context citations resolved from the current directory | S28 |
+| `--tags` taken out of `git describe` | S29 |
+| the working tree compared in place of `HEAD` | S29 |
+| the index compared in place of `HEAD` | S29 |
+
+One of the 54 changes still turns no test red: the early return for a repository without a tag. It changes nothing a run can show, because git then compares `HEAD` with `HEAD` and lists no file. Each of the other 53 turns at least one test red.
+
+S27, S28 and S29 are green at once, because the built code already behaves so. They are not on the red list, which stays as the record of the first round.
+
+Not tried: changes to `release.yml` and to the functions of `release.mjs` that this ticket did not change. An empty option value (`--has ""`) stays as round 1 says.
