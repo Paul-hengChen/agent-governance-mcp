@@ -1,0 +1,5 @@
+# The answer still holds the stack of the error: it begins with "Error: " and ends with stack lines.
+test/e731-tool-error-text.test.mjs | E731 S1: a refused call is answered with the refusal alone
+test/e731-tool-error-text.test.mjs | E731 S2: a message of several lines arrives whole
+# The server writes nothing about the failed call to its standard error yet.
+test/e731-tool-error-text.test.mjs | E731 S3: the stack is on the standard error of the server, with the name of the tool
