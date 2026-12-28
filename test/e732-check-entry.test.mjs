@@ -105,7 +105,7 @@ test("S10 — With none the ids are not checked, and a wrong command line exits 
   const { base, root } = mkRepo();
   assertPasses(run(root, "--tickets", "none"));
   assertUsage(run(root), "no --tickets");
-  assertUsage(run(root, "--tickets", "none", "--nonsense"), "an unknown option");
+  assertUsage(run(root, "--tickets", "none", "--nonsense", "x"), "an unknown option");
   assertUsage(run(root, "--tickets", "none", "--file", path.join(base, "no-such-file.md")), "a --file that is no file");
 });
 
@@ -191,4 +191,21 @@ test("S25 — Outside a git repository there is nothing to check", () => {
     assert.ok(r.err.includes(git.stderr.trim()), r.err);
     assert.equal(r.out, "");
   }
+});
+
+test("S27 — Two ids name a range only when neither has a letter and the second is the greater", () => {
+  const { root } = mkRepo("- E5–E7a and E12–E9");
+  assertPasses(run(root, "--tickets", "E5,E7a,E12,E9"));
+});
+
+test("S28 — A run from a subdirectory reads the files from the root of the repository", () => {
+  const { root } = mkRepo();
+  assertPasses(run(path.join(root, "tools"), "--tickets", "none"));
+});
+
+test("S29 — A lightweight tag counts, and a change that is not committed does not", () => {
+  const { root, put } = mkRepo("- see `docs/a.md` and `docs/b.md`", { tag: false });
+  G(root, "tag", "v1.0.0", "HEAD~2");
+  put("docs/b.md", "b, changed and not committed\n");
+  assertFaults(run(root, "--tickets", "none"), ["`docs/b.md` is cited but not changed"]);
 });
