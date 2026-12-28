@@ -38,3 +38,44 @@ Test defect; the implementation needs no change. S1 to S21 hold and every scenar
 - S20 — test/e732-check-entry.test.mjs — S20 — passed; red with a pattern match, renames or one --also — pass
 - S21 — test/e732-check-entry.test.mjs — S21 — passed; red with the blank or missing check out — pass
 
+## 2026-12-28T10:59:38.124Z — FAIL — by code-reviewer
+
+suite-result: 5538/5538 passed, 0 failed, exit code 0 (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- node --test test/*.test.mjs)
+
+Round 2. The five findings of round 1 are closed: S22 to S26 each go red with their refusal taken out. The source did not change and is sound. Of 46 single changes to check-entry.mjs, release.mjs and release.yml in a scratch copy, 43 turned a test red and 3 did not: (1) required, test defect: the refusal of an unknown option, because S10 passes --nonsense as the last word and the refusal of a missing value answers in its place; (2) required, test defect: the check that the second id of a range has no letter (the ticket: when neither has a letter), because S15 tries a letter on the first id only; (3) recommended: context citations resolved from the current directory instead of the repository root, because S16 cites only a file that exists nowhere. The code does the right thing in all three. Pretest, the full suite, the scenario check, lane bounds, table check, citation check and the dependency audit pass. The new dry run has not run on a GitHub runner.
+
+## Expected-Red Diff
+
+- manifest entries: 20
+- still red: 0
+- red off manifest: 0
+
+## AC Execution Log
+
+- S1 — test/e405-release-workflow.test.mjs — AC-W3 — green in the full suite — pass
+- S2 — test/e405-release-workflow.test.mjs — AC-W6 [E732 S2] — green in the full suite; red for 8 changes of the workflow — pass
+- S3 — test/e732-prepare-no-push.test.mjs — S3 — green in the full suite — pass
+- S4 — test/e732-prepare-no-push.test.mjs — S4 — green in the full suite — pass
+- S5 — test/e732-prepare-no-push.test.mjs — S5 — green in the full suite — pass
+- S6 — test/e732-prepare-no-push.test.mjs — S6 — green in the full suite — pass
+- S7 — test/e732-check-entry.test.mjs — S7 — green in the full suite — pass
+- S8 — test/e732-check-entry.test.mjs — S8 — green in the full suite — pass
+- S9 — test/e732-check-entry.test.mjs — S9 — green in the full suite — pass
+- S10 — test/e732-check-entry.test.mjs — S10 — green, but it stays green with the refusal of an unknown option taken out; the script itself exits 2 for --tickets none --nonsense x — fail
+- S11 — the command of the ticket (five cmp) — exit 0 — pass
+- S12 — the command of the ticket (sed and grep on CLAUDE.md) — exit 0 — pass
+- S13 — test/e178a-integrator-role.test.mjs — AC16 — green in the full suite; 15 tracked paths — pass
+- S14 — test/e732-prepare-no-push.test.mjs — S14 — green in the full suite — pass
+- S15 — test/e732-check-entry.test.mjs — S15 — green in the full suite; the case of a letter on the second id has no scenario — pass
+- S16 — test/e732-check-entry.test.mjs — S16 — green in the full suite — pass
+- S17 — test/e732-check-entry.test.mjs — S17 — green in the full suite — pass
+- S18 — test/e405-release-workflow.test.mjs — S18 — green in the full suite — pass
+- S19 — test/e732-check-entry.test.mjs — S19 — green in the full suite — pass
+- S20 — test/e732-check-entry.test.mjs — S20 — green in the full suite — pass
+- S21 — test/e732-check-entry.test.mjs — S21 — green in the full suite — pass
+- S22 — test/e732-check-entry.test.mjs — S22 — green; red with either check for a path outside taken out — pass
+- S23 — test/e732-check-entry.test.mjs — S23 — green; red with the refusal taken out — pass
+- S24 — test/e732-check-entry.test.mjs — S24 — green; red with the refusal taken out — pass
+- S25 — test/e732-check-entry.test.mjs — S25 — green; red with exit 2 changed to 1 — pass
+- S26 — test/e732-prepare-no-push.test.mjs — S26 — green; red with the refusal taken out — pass
+

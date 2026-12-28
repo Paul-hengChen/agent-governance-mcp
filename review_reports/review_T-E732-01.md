@@ -47,3 +47,38 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — the implementation holds and needs no change, but five refusals in the new code have no scenario and no test that fails without them; qa-engineer adds them under `## Added during build` with a test each.
+
+## Round 2 — CHANGES_REQUESTED — by code-reviewer
+
+covers: T-E732-01, T-E732-02, T-E732-03, T-E732-04, T-E732-05, T-E732-06, T-E732-07, T-E732-08
+
+### Summary
+Since round 1 only tests and evidence changed: S22 to S26 with one test each. No source file changed. This round broke `check-entry.mjs`, `release.mjs` and `release.yml` in 46 ways, one at a time, in a scratch copy, and ran the two `test/e732-*.test.mjs` files and `test/e405-release-workflow.test.mjs` against them, each file against its own source.
+
+### AC Completeness
+S1 to S17 — implemented — as in round 1; the source is the same. S18 to S26, which stand only in the ticket, are implemented too.
+
+### Correctness
+The five findings of round 1 are closed: S22 to S26 each go red with their refusal taken out.
+
+required — test/e732-check-entry.test.mjs:108 (S10) — test defect: the test of an unknown option does not hold the refusal of an unknown option. It passes `--nonsense` as the last word, so with the refusal taken out (`parseArgs` in `check-entry.mjs`, the first `throw`) the next refusal, an option without its value, answers in its place, and all 14 tests of the file stay green. Without the refusal an unknown option with a value (`--tickets none --nonsense x`) would be taken in silence and the script would print OK. Give the unknown option a value, or add a second run that does. S10 as it stands covers it; no new scenario is needed.
+required — test/e732-check-entry.test.mjs:112 (S15) — test defect: the ticket decides that two ids name a range only "when neither has a letter". S15 tries a letter on the first id (`E5a–E7`) and not on the second. With the check of the second id taken out (`next[2]` in `namedTickets`) all tests stay green; `E5–E7a` would then name `E6`. It needs a scenario under *Added during build* and a test.
+recommended — test/e732-check-entry.test.mjs:117 (S16) — the run from a subdirectory cites, as context, only a file that exists nowhere. With context citations resolved from the current directory instead of the root of the repository all tests stay green. A context citation of a file that exists, run from a subdirectory, would hold it; it fits in the same scenario as the finding above or in one of its own.
+optional — — — the first two findings were there in round 1 and that review missed them; its judge report says more than was tried.
+
+The other 43 changes each turned at least one test red. The code itself does the right thing in all three cases (tried on the script as it is).
+
+### Quality
+ok
+
+### Architecture
+ok
+
+### Security
+ok
+
+### Performance
+ok
+
+### Verdict
+CHANGES_REQUESTED — the implementation holds and needs no change, but one refusal and one condition that the ticket decides can be taken out of `check-entry.mjs` with every test still green.

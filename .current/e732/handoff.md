@@ -1,9 +1,10 @@
 ---
 schema_version: 18
 active_feature: "e732-release-rehearsal"
-status: "In_Progress"
-last_updated: "2026-12-28T10:48:03.725Z"
-last_agent: "sr-engineer"
+status: "FAIL"
+last_updated: "2026-12-28T10:59:38.141Z"
+blocking_reason: "Test defect: one refusal and one condition of check-entry.mjs can be taken out with every test still green"
+last_agent: "code-reviewer"
 cut_approved: true
 dispatch_pins:
   pm: "sonnet"
@@ -12,13 +13,14 @@ dispatch_pins:
   code-reviewer: "opus"
   qa-engineer: "opus"
 evidence_schema: 4
-next_role: "code-reviewer"
-dispatched_at: "2026-12-28T10:48:03.725Z"
+next_role: "qa-engineer"
+dispatched_at: "2026-12-28T10:59:38.141Z"
+review_verdict: "CHANGES_REQUESTED"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
-review_round: 1
-hop_count: 6
-review_rounds_total: 1
+review_round: 2
+hop_count: 7
+review_rounds_total: 2
 ---
 # Handoff State
 
@@ -26,10 +28,10 @@ review_rounds_total: 1
 - (none)
 
 ## Pending & Handoff Notes
-- sr-engineer: re-checked after code-reviewer Round 1 — T-E732-01 to T-E732-08; nothing to build, no source, test or document changed in this hop
-- Both test/e732-*.test.mjs files: 20 passed, 0 failed, S22 to S26 among them. Full suite with its build: 5538 passed, 0 failed, 0 skipped.
-- The commands of S11 and S12 exit 0. npm audit --audit-level=high exits 0 (1 low, 6 moderate). check:md-tables OK. Lane bounds: 29 files changed, 0 out of bounds.
-- Open, from the test report: the ticket does not say whether an empty string counts as the value of an option (--has ""); left as it is.
+- code-reviewer: test defect — S10 does not hold the refusal of an unknown option (its --nonsense stands last, so the refusal of a missing value answers instead), and no test holds that a range needs a second id without a letter (E5–E7a)
+- code-reviewer: recommended in the same hop — a context citation of an existing file, run from a subdirectory
+- code-reviewer: the source is sound and needs no change; the five findings of round 1 are closed
+- review_report: review_reports/review_T-E732-01.md
 - The new dry run has not run on a GitHub runner.
 
 ---
