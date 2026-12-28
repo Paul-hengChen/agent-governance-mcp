@@ -1,0 +1,13 @@
+# S1: the CI workflow does not have the two new steps yet
+test/e427-ci-wiring.test.mjs | AC14 ci.yml keeps job test on [20, 22], runs Test with reporters before the package.json glob, then the Check ticket scenario tests step
+# S2: package.json has no check:dist script yet
+test/e733-check-dist.test.mjs | S2 check:dist runs scripts/check-dist.mjs and pretest is unchanged
+# S3, S4, S5, S9, S10, S11: scripts/check-dist.mjs does not exist yet
+test/e733-check-dist.test.mjs | S3 a repository whose built output is the tracked one passes, from any working directory
+test/e733-check-dist.test.mjs | S4 a built file that differs, is gone or is not tracked fails the check
+test/e733-check-dist.test.mjs | S5 a tracked built file without a tracked source fails the check
+test/e733-check-dist.test.mjs | S9 a file under dist/ that git ignores is not a fault
+test/e733-check-dist.test.mjs | S10 each untracked file in a new folder under dist/ is named, also when git is set to hide untracked files
+test/e733-check-dist.test.mjs | S11 a change outside dist/ is not a fault
+# T-E733-05: no entry added. The entries above were red at the commit of T-E733-01 and are green since the build.
+# S12 and the staged-rename state of S4 are green at their commit: scripts/check-dist.mjs already behaves this way.

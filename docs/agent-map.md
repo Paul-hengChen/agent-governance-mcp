@@ -181,10 +181,10 @@ Three tiers. Server = a gate or guard rejects the call; prompt = only the compos
 
 Third tier, CI and scripts:
 
-- CI (`.github/workflows/ci.yml:3-49`): on push to `main`, `feat/**`, `integ/**`, `release/**` and on a pull request to `main`, Node 20 and 22: build, test, the ticket scenario-test check, the agent-map check, the comment check (`check:no-comments`).
+- CI (`.github/workflows/ci.yml:3-57`): on push to `main`, `feat/**`, `integ/**`, `release/**` and on a pull request to `main`, Node 20 and 22: build, test, the ticket scenario-test check, the agent-map check, the built-output check (`check:dist`), the table check (`check:md-tables`), the comment check (`check:no-comments`).
 - Ticket scenario tests: CI runs `scripts/check-scenario-tests.mjs` on the test results (`.github/workflows/ci.yml:39-41`); it fails when the named test of a ticket at `done` or at `stopped — awaiting manual verification` is missing, was skipped or did not pass (`scripts/check-scenario-tests.mjs:162`). No other check covers this.
 - npm lifecycle (`package.json:21-26`): `prebuild` runs the version check (`package.json:13`); `postbuild` the transitions-sync check (`package.json:14`); `pretest` builds, runs `check:agent-map`, then `check:no-comments` (no source file and no test file has a comment); `test` runs `node --test` under `scripts/test-lock.mjs`, serialized across every worktree.
-- `check:md-tables` and `check:tickets` (`package.json:15,17`) run in no npm script and no CI step; only a role whose SOP says so runs them, e.g. `check-tickets.mjs` by spec-workshop and ticket-reviewer (`content/skill-spec-workshop.md:22`, `content/skill-ticket-reviewer.md:22`).
+- `check:md-tables` and `check:tickets` (`package.json:15,17`): the first runs as a CI step and in no npm lifecycle script; the second runs in no npm script and no CI step, only where the SOP of a role says so, e.g. `check-tickets.mjs` by spec-workshop and ticket-reviewer (`content/skill-spec-workshop.md:22`, `content/skill-ticket-reviewer.md:22`). `check:dist` (`scripts/check-dist.mjs`) runs as a CI step alone: after the build it fails when a file that git tracks under `dist/` differs from the build or is gone, when the build left a file there that git does not track, or when a tracked file there has no source.
 
 ## Process state machines and invariants
 
