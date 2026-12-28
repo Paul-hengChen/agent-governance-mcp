@@ -2,8 +2,8 @@
 schema_version: 18
 active_feature: "e732-release-rehearsal"
 status: "In_Progress"
-last_updated: "2026-12-28T11:16:18.246Z"
-last_agent: "qa-engineer"
+last_updated: "2026-12-28T11:17:13.081Z"
+last_agent: "sr-engineer"
 cut_approved: true
 dispatch_pins:
   pm: "sonnet"
@@ -12,12 +12,12 @@ dispatch_pins:
   code-reviewer: "opus"
   qa-engineer: "opus"
 evidence_schema: 4
-next_role: "sr-engineer"
-dispatched_at: "2026-12-28T11:16:18.246Z"
+next_role: "code-reviewer"
+dispatched_at: "2026-12-28T11:17:13.081Z"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
 review_round: 2
-hop_count: 8
+hop_count: 9
 review_rounds_total: 2
 ---
 # Handoff State
@@ -26,10 +26,9 @@ review_rounds_total: 2
 - (none)
 
 ## Pending & Handoff Notes
-- qa-engineer: e732-release-rehearsal tests ready — 0 red (the built code already behaves so; nothing to build); report qa_reports/tests_e732-release-rehearsal.md, section Review round 2
-- qa-engineer: the three gaps of the second review are closed: S10 gives the unknown option a value, S27 (range conditions) and S28 (run from a subdirectory) are new
-- qa-engineer: the check for the same pattern found two more: a range read in either order (S27) and the tag and commits compared (S29); 54 single changes in a scratch copy, 53 turn a test red, the one left changes nothing a run can show
-- qa-engineer: full suite on the committed tree 5541 of 5541
+- sr-engineer: re-checked after code-reviewer Round 2 — T-E732-02 T-E732-03 ready for code review; nothing to build, no source file and no test changed in this hop
+- sr-engineer: both test/e732-*.test.mjs files 23 of 23; build 0 errors with dist/ unchanged; npm audit --audit-level=high exit 0 (1 low, 6 moderate); both command scenarios of the ticket exit 0; check:md-tables and check:no-comments exit 0; lane ownership check 0 out of bounds
+- sr-engineer: full suite not run in this hop; the last full run is qa-engineer's, 5541 of 5541 as it reports
 - The new dry run has not run on a GitHub runner.
 
 ---
