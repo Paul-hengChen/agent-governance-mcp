@@ -186,6 +186,10 @@ honours `TEAMWORK_SERVER_ROOT` and `SDD_SERVER_ROOT` as aliases, in that order).
 - spec-workshop working in this repository adds a line to the map's `## Rulings index` when a ruling changes
   the architecture, then runs `npm run check:agent-map`.
 
+## Releasing
+
+How this repository releases a version (the preparation, the release gate, the `Release` workflow) is in the skill `agc-release-engineer`: `.claude/skills/agc-release-engineer/SKILL.md`.
+
 ## Pre-Flight Protocol (the one rule that matters in managed workspaces)
 
 The agent's first action in any agent-governance-managed workspace — including this

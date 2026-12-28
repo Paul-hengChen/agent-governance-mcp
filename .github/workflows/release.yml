@@ -14,9 +14,11 @@
 # for gh), because pushes and pull requests made with the job token start no
 # required checks. The job token only files the failure issue.
 #
-# dry_run (default true) runs `start --dry-run` alone; every later release
-# step is skipped and no issue is filed. A failed real run files an issue
-# titled "Release failed: <CLASS_ID>" carrying the script's RELEASE_STOP line.
+# dry_run (default true) carries the release out up to its push: start, then
+# prepare --no-push, then the suite once more on the release commit, all in
+# the runner's checkout. Nothing is pushed, no pull request is opened and no
+# issue is filed. A failed real run files an issue titled
+# "Release failed: <CLASS_ID>" carrying the script's RELEASE_STOP line.
 #
 # Operator guide (trigger, inputs, secret, pre-trigger checklist, failure
 # handling, manual fallback): .claude/skills/agc-release-engineer/references/release-cd.md.
@@ -37,7 +39,7 @@ on:
         type: string
         required: true
       dry_run:
-        description: "Dry run: run start --dry-run only; nothing is written, pushed or filed"
+        description: "Dry run: rehearse the release up to its push; nothing is pushed, opened or filed"
         type: boolean
         default: true
 
@@ -98,18 +100,8 @@ jobs:
       - name: Install tmux
         run: sudo apt-get update && sudo apt-get install -y tmux
 
-      - name: Start (dry run)
-        id: start-dry-run
-        if: ${{ inputs.dry_run }}
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          BUMP: ${{ inputs.bump }}
-          TICKETS: ${{ inputs.tickets }}
-        run: node .claude/skills/agc-release-engineer/scripts/release.mjs start --bump "$BUMP" --tickets "$TICKETS" --work-dir "$RELEASE_DIR" --dry-run
-
       - name: Start
         id: start
-        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           BUMP: ${{ inputs.bump }}
@@ -117,6 +109,19 @@ jobs:
         run: |
           node .claude/skills/agc-release-engineer/scripts/release.mjs start --bump "$BUMP" --tickets "$TICKETS" --work-dir "$RELEASE_DIR"
           echo "version=$(cat "$RELEASE_DIR/version")" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare (rehearsal)
+        id: prepare-rehearsal
+        if: ${{ inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TICKETS: ${{ inputs.tickets }}
+          VERSION: ${{ steps.start.outputs.version }}
+        run: node .claude/skills/agc-release-engineer/scripts/release.mjs prepare --version "$VERSION" --state "$RELEASE_DIR/state.md" --tickets "$TICKETS" --message-file "$RELEASE_DIR/message.txt" --no-push
+
+      - name: Test the release commit
+        if: ${{ inputs.dry_run }}
+        run: env -u AGC_VERIFY_CI_WAIT_SECONDS -u AGC_RELEASE_MERGE_WAIT_SECONDS -u AGC_RELEASE_POLL_SECONDS -u AGC_RELEASE_STOP_FILE npm test
 
       - name: Prepare
         id: prepare

@@ -56,9 +56,11 @@ test("AC14 ci.yml keeps job test on [20, 22], runs Test with reporters before th
     steps.slice(i + 2),
     [
       { name: "Check agent map", if: "${{ !cancelled() }}", run: "npm run check:agent-map" },
+      { name: "Check built output", if: "${{ !cancelled() }}", run: "npm run check:dist" },
+      { name: "Check document tables", if: "${{ !cancelled() }}", run: "npm run check:md-tables" },
       { name: "Check no comments", if: "${{ !cancelled() }}", run: "npm run check:no-comments" },
     ],
-    "after Check ticket scenario tests come the map check and the comment check, and nothing else",
+    "after Check ticket scenario tests come the map, built output, table and comment checks, and nothing else",
   );
   assert.deepEqual(Object.keys(steps[i]).sort(), ["name", "run"]);
 });

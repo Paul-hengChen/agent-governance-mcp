@@ -132,7 +132,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         isError: true,
       };
     }
-    const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    if (error instanceof Error) console.error(`agc tool ${name} threw: ${error.stack ?? error.message}`);
+    const message = error instanceof Error ? error.message : String(error);
     return { content: [{ type: "text" as const, text: message }], isError: true };
   }
 });
