@@ -17,6 +17,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [6.4.0] - 2026-12-28
+
 MINOR release. It ships 4 backlog tickets landed on `main` since v6.3.0. Release gate
 `specs/release-cd-v6.4.0.md`. Semver: MINOR, because it adds tmux as a second program in which the
 windows of a run open, on a Mac and on Linux, and the switch `agc.windowDriver` in git's config
