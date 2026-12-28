@@ -2,7 +2,7 @@
 base: d59b2b77    integration branch: integ/e727-e728
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E727）、第 2 波（E728）都已合併 2026-12-28，沒有後續波次；等人類驗收 E728 的 S16（在第二個 repo 用 tmux 真的跑一次），驗收之後才結案。**
+**狀態：已結案 2026-12-28。兩個波次（E727、E728）都經 `integ/e727-e728` 合進 `main`，兩張票都 `done`，E728 的 S16 由人類驗收；尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-27-tmux-window-driver.md」，2026-12-28）。票面以 `docs/tickets/E727.md`、`docs/tickets/E728.md` 與該討論紀錄的 B1–B2、Q2–Q9、*Settled while cutting* 1–27 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -50,8 +50,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|
 | `docs/tickets/E727.md` 的 S1–S20（Q6、Q7、Q9） | e727 | ✓（第 1 波） |
 | CI 與發版 workflow 裝了 tmux，全套在 Ubuntu 上是綠的（Q7） | e727 | ✓（第 1 波） |
-| `docs/tickets/E728.md` 的 S1–S15、S17（Q5、Q6、Q9） | e728 | 第 2 波 |
-| `docs/tickets/E728.md` 的 S16：真的用 tmux 跑完一次（Q8） | e728；人類在第 2 波合併之後驗收 | 第 2 波之後 |
+| `docs/tickets/E728.md` 的 S1–S15、S17（Q5、Q6、Q9） | e728 | ✓（第 2 波） |
+| `docs/tickets/E728.md` 的 S16：真的用 tmux 跑完一次（Q8） | e728；人類在第 2 波合併之後驗收 | ✓（人類 2026-12-28 驗收） |
 | 合併後 build 無差異、audit、各項 `check:*`、票的指令情境 exit 0、CI 綠 | 整合者（5b） | 每一波 |
 | done-mark（not yet released）；`npm run check:bookkeeping` exit 0 | 整合者（5c） | 每一波 |
 | `## 接手步驟`；S16 驗收過之後才結案，狀態行以「已結案」開頭 | 整合者（6） | 每一波 |
@@ -75,13 +75,14 @@ B1、B2、Q2、Q4 不需要情境（範圍、第二個 repo、留給之後的討
 ## 接手步驟
 （事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
 ### 核對 primary
-- 目標分支：main @ d028b68
+- 目標分支：main @ f696e2c
 - 目標分支對 origin：一致
 - git status：1 項：?? docs/drafts/
-- worktree：primary（main ← integ/e727-e728 @ 8847146）
-- lane-status：primary（main ← integ/e727-e728 @ 8847146）release-cd-v6.3.0／PASS／code-reviewer，hop 4，commits 0，dirty
+- worktree：primary（main ← integ/e727-e728 @ 1dcf680）
+- lane-status：primary（main ← integ/e727-e728 @ 1dcf680）release-cd-v6.3.0／PASS／code-reviewer，hop 4，commits 0，dirty
 ### 已結案
-- 第 2 波：E728 一條 lane 經 `integ/e727-e728` 合併，票停在 `stopped — awaiting manual verification`，只剩 S16；沒有新發現要開票。lane merge `2078c506`；lane CI run 52159043522、整合層 CI run 52159798255 都綠。
+- 驗收：人類 2026-12-28 在調節器視窗回覆 E728 驗收通過（Decisions 的 reply #1），票改成 `done`，清單結案。那次執行的證據只有這個回覆，整合者沒有另外核對。
+- 第 2 波：E728 一條 lane 經 `integ/e727-e728` 合併（PR #533），沒有新發現要開票。lane merge `2078c506`；lane CI run 52159043522、整合層 CI run 52159798255 都綠。
 - lane 紀錄在 `.current/history/2026-12/e728/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
 - 審查：第 1 輪就通過，全套 5517/5517，hop 6，`sr_return` 用 1 次（計畫內，移除測試替身的舊成員）。追加情境 2 個（S18、S19，pm）。
 - 做的角色自己決定的 4 件事在票檔 *Decisions made during the work*：啟動器依清單所在的 clone 選 driver；選定之後同一次執行不再換，拒絕不記住；調節器一律讀 primary checkout 的開關；`tmux -V` 的時限是 30 秒，逾時算沒裝。
@@ -90,9 +91,9 @@ B1、B2、Q2、Q4 不需要情境（範圍、第二個 repo、留給之後的討
 - issue #509 的數字（pm 用 `sonnet`，票沒有現成 patch）：cut 第一次預審就 `close`；pm 用 1.3 百萬 cache-read token，佔 lane 20.0 百萬的 7%。
 - 第 1 波：E727 的結果在 Decisions 表與 `.current/history/2026-12/e727/`（lane merge `ae78a264`，PR #532）。在 tmux 3.2a（Ubuntu 22.04 的版本）上，沒有人附掛的視窗開成 80 乘 23，E727 的 S1、S29 測試在那上面會紅；CI 用 `ubuntu-latest`，不受影響。它的 recommended／optional 意見四則，不開票。
 ### 待人類決定
-- E728 的 S16（裁決 Q8）：在第二個用 agc 的 repo 的 clone 跑 `git config agc.windowDriver tmux`，再用 `agc conductor start --record <record>` 把一份核准的紀錄跑到底，用 `tmux -L agc ls` 看視窗。通過就在調節器視窗說 E728 驗收通過；有問題就說哪裡不對。驗收之前清單不結案。
-- 什麼時候發版：E727、E728、E729、E730 還沒發版；整合者建議等 S16 通過之後再一起發。
-- 前幾份清單帶過來、還沒有答案的：E730 討論紀錄 *Seen on the way* 的九點與 E729 的六點要不要開票（九點之一是 agc 要不要授權 `git rm`）；issue #511 的第一格要不要勾掉；要不要在本 repo 打開 `conductorEvents`；要不要先人工試一次 `conductor.mjs start`（S16 會用到它）；issue #509 要不要結案或調整 pm 的模型。
+- 什麼時候發版：E727、E728、E729、E730 都是 `done`、還沒發版。本清單沒有待人工驗收的票，不會擋發版。
+- 前幾份清單帶過來、還沒有答案的：E730 討論紀錄 *Seen on the way* 的九點與 E729 的六點要不要開票（九點之一是 agc 要不要授權 `git rm`）；issue #511 的第一格要不要勾掉；要不要在本 repo 打開 `conductorEvents`；issue #509 要不要結案或調整 pm 的模型。
+- 「要不要先人工試一次 `conductor.mjs start`」不再列：S16 的執行就是用它開始的，人類已驗收 S16。
 - 這次執行沒有把任何 pull request 當成人類的回答，也沒有代理裁決。
 ### 進行中的背景工作
 無
@@ -114,3 +115,5 @@ B1、B2、Q2、Q4 不需要情境（範圍、第二個 repo、留給之後的討
 | 2026-12-28 | 整合者 | lane 驗證：e728 @ `7b04c2d4`，CI run 52159043522 綠，`fanout check` 48 檔 0 out of bounds，T-E728-01..10 的 PASS 證據相符（第 1 輪就通過，全套 5517/5517），票檔只動 lane 可以改的部分，S11、S13–S15、S17 的指令 exit 0，沒有新發現；三則 optional 意見不開票，列在接手步驟；票停在 `stopped — awaiting manual verification`（S16，裁決 Q8 是人類的檢查，不模擬） | e728 to-integrator#2 |
 | 2026-12-28 | 整合者 | 合併第 2 波：e728 `2078c506`，沒有衝突，merge-invariants PASS；只剩人類檢查的 lane 照無人值守模式先合併，票的狀態不變；合併後 build 與 `npm run agent-map` 無差異，audit、`check:agent-map`、`check:no-comments`、`check:bookkeeping`、`check:tickets`、`check:md-tables`、`--cites` exit 0；合併前沒有新的人類回答，`cap` 0／10 | 本整合者 session |
 | 2026-12-28 | 整合者 | 收尾第 2 波：整合層 CI run 52159798255 綠；e728 `finish --shipped`，視窗、worktree、branch、信箱都已移除，沒有配號；roll-up：10 task／hop 6／退回 0 次，在上限內；沒有後續波次，清單留著等人類驗收 S16，不結案 | 本整合者 session |
+| 2026-12-28 | 人類 | 驗收 E728：E728 驗收通過 | reply #1 |
+| 2026-12-28 | 整合者 | 結案：接手核對 exit 0（0 DIFF、3 MOVED）；依 reply #1 把 E728 改成 `done`、backlog 改完成標記、清單結案；真實執行的證據只有人類的回覆，整合者沒有另外核對那次執行；沒有開 lane，沒有改程式；`cap` 0／10 | 本整合者 session |
