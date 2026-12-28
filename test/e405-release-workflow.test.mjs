@@ -67,7 +67,7 @@ test("AC-W3 checkout with full history and the release token, Node 22, npm ci th
 test("AC-W4 [E614 re-pin] every push, pull request and tag path uses RELEASE_TOKEN; GITHUB_TOKEN only files the issue", () => {
   assert.deepEqual(WF.permissions, { contents: "read", issues: "write" });
   const scripts = scriptSteps();
-  assert.equal(scripts.length, 4, "start-dry-run, start, prepare, publish (E614: record and close-out are gone)");
+  assert.equal(scripts.length, 4, "start, prepare-rehearsal, prepare, publish");
   for (const s of scripts) assert.equal(s.env?.GH_TOKEN, TOKEN, `${s.id} carries GH_TOKEN`);
   const withToken = STEPS.filter((s) => s.env && "GH_TOKEN" in s.env);
   assert.deepEqual(withToken.filter((s) => !SCRIPT_RE.test(s.run ?? "")).map((s) => s.name), ["File failure issue"], "GH_TOKEN appears nowhere else");
@@ -81,8 +81,8 @@ test("AC-W4 [E614 re-pin] every push, pull request and tag path uses RELEASE_TOK
 });
 
 test("AC-W5 [E614 re-pin] phase order and state continuity across the run", () => {
-  assert.deepEqual(scriptSteps().map((s) => s.id), ["start-dry-run", "start", "prepare", "publish"]);
-  assert.deepEqual(scriptSteps().map(phaseOf), ["start", "start", "prepare", "publish"]);
+  assert.deepEqual(scriptSteps().map((s) => s.id), ["start", "prepare-rehearsal", "prepare", "publish"]);
+  assert.deepEqual(scriptSteps().map(phaseOf), ["start", "prepare", "prepare", "publish"]);
   assert.equal(byId("record"), undefined, "no Record step");
   assert.equal(byId("close-out"), undefined, "no Close out step");
   assert.equal(Object.keys(WF.jobs).length, 1);
@@ -90,24 +90,40 @@ test("AC-W5 [E614 re-pin] phase order and state continuity across the run", () =
   assert.match(byId("prepare").run, /--state "\$RELEASE_DIR\/state\.md"/);
   assert.match(byId("prepare").run, /--message-file "\$RELEASE_DIR\/message\.txt"/);
   assert.match(byId("start").run, /version=\$\(cat "\$RELEASE_DIR\/version"\)" >> "\$GITHUB_OUTPUT"/);
-  for (const id of ["prepare", "publish"]) assert.equal(byId(id).env.VERSION, "${{ steps.start.outputs.version }}", `${id} reads the version start produced`);
+  for (const id of ["prepare-rehearsal", "prepare", "publish"]) assert.equal(byId(id).env.VERSION, "${{ steps.start.outputs.version }}", `${id} reads the version start produced`);
 });
 
-test("AC-W6 dry_run puts --dry-run on every script call and nothing else mutates", () => {
-  const dry = byId("start-dry-run");
-  assert.equal(dry.if, "${{ inputs.dry_run }}");
-  assert.match(dry.run.trim(), /--dry-run$/, "the dry-run step's command ends with --dry-run");
-  for (const s of scriptSteps().filter((x) => x !== dry)) {
+test("AC-W6 [E732 S2] a dry run reaches the release commit, and no step of it can push", () => {
+  const start = byId("start"), rehearsal = byId("prepare-rehearsal"), prepare = byId("prepare");
+  const suite = STEPS.find((s) => s.name === "Test the release commit");
+  assert.ok(start && rehearsal && prepare && suite, "the steps of a dry run and of a real run exist");
+  assert.ok(!("if" in start), "Start runs in both kinds of run");
+  assert.equal(phaseOf(start), "start");
+  assert.equal(rehearsal.name, "Prepare (rehearsal)");
+  assert.equal(rehearsal.if, "${{ inputs.dry_run }}");
+  assert.equal(rehearsal.run.trim(), `${prepare.run.trim()} --no-push`, "the command of Prepare with --no-push after its last argument");
+  assert.deepEqual(rehearsal.env, prepare.env, "the env entries of Prepare");
+  assert.equal(suite.if, "${{ inputs.dry_run }}");
+  assert.ok(!("env" in suite), "Test the release commit has no env key");
+  const written = STEPS.slice(0, idx(suite)).flatMap((s) => [...(s.run ?? "").matchAll(/echo "([A-Za-z_][A-Za-z0-9_]*)=[^\n]*>> "\$GITHUB_ENV"/g)].map((m) => m[1]));
+  const release = [...Object.keys(JOB.env), ...written].filter((k) => k.startsWith("AGC_"));
+  assert.ok(release.includes("AGC_RELEASE_STOP_FILE") && release.length > 1, "the variables of the release are found");
+  const command = /^env((?: -u [A-Za-z0-9_]+)+) npm test$/.exec(suite.run.trim());
+  assert.ok(command, `env -u <name>… npm test, not ${suite.run}`);
+  assert.deepEqual(command[1].trim().split(/ ?-u /).filter(Boolean).sort(), [...release].sort(), "each variable of the release is taken out once");
+  for (const s of scriptSteps()) {
+    assert.ok(!/--dry-run/.test(s.run), `${s.id}: no --dry-run`);
+    if (s === start || s === rehearsal) continue;
+    assert.ok(!/--no-push/.test(s.run), `${s.id}: no --no-push on a real-run step`);
     assert.equal(s.if, "${{ !inputs.dry_run }}", `${s.id} is skipped on a dry run`);
-    assert.ok(!/--dry-run/.test(s.run), `${s.id}: no --dry-run on a real-run step`);
   }
-  const runsOnDry = STEPS.filter((s) => s.if === undefined || s === dry);
-  for (const s of runsOnDry) {
-    assert.ok(!/git (push|tag|commit)|gh (pr|release|issue)|tw_/.test(s.run ?? ""), `${s.name ?? s.uses}: no push, tag, PR, release, issue or state write outside the script`);
-    if (SCRIPT_RE.test(s.run ?? "")) assert.match(s.run, /--dry-run/);
+  for (const s of STEPS.filter((x) => x.name !== "File failure issue")) {
+    assert.ok(!/git (push|tag|commit)|gh (pr|release|issue)|tw_/.test(s.run ?? ""), `${s.name ?? s.uses}: no push, tag, pull request, release, issue or state write outside the script`);
   }
-  const outside = STEPS.filter((s) => !SCRIPT_RE.test(s.run ?? ""));
-  assert.ok(!outside.some((s) => /git (push|tag)|gh (pr|release)|tw_/.test(s.run ?? "")), "no step outside the script pushes, tags, opens a PR or writes state");
+});
+
+test("S18 — The input dry_run says what a dry run does", () => {
+  assert.equal(WF.on.workflow_dispatch.inputs.dry_run.description, "Dry run: rehearse the release up to its push; nothing is pushed, opened or filed");
 });
 
 test("AC-W7 inputs reach run blocks only through env", () => {
@@ -202,7 +218,7 @@ test("AC-W10 the CI workflow is not this workflow and is untouched by name", () 
 test("AC-W3 [E614 re-pin] step names and order are the architecture's", () => {
   assert.deepEqual(STEPS.map((s) => s.name ?? s.uses ?? s.id), [
     "Require main", "Work directory", "actions/checkout@v4", "Use Node.js 22", "Install dependencies", "Build",
-    "Install tmux", "Start (dry run)", "Start", "Prepare", "Publish", "File failure issue",
+    "Install tmux", "Start", "Prepare (rehearsal)", "Test the release commit", "Prepare", "Publish", "File failure issue",
   ]);
 });
 
