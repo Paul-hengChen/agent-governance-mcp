@@ -9,3 +9,5 @@ test/e733-check-dist.test.mjs | S5 a tracked built file without a tracked source
 test/e733-check-dist.test.mjs | S9 a file under dist/ that git ignores is not a fault
 test/e733-check-dist.test.mjs | S10 each untracked file in a new folder under dist/ is named, also when git is set to hide untracked files
 test/e733-check-dist.test.mjs | S11 a change outside dist/ is not a fault
+# T-E733-05: no entry added. The entries above were red at the commit of T-E733-01 and are green since the build.
+# S12 and the staged-rename state of S4 are green at their commit: scripts/check-dist.mjs already behaves this way.
