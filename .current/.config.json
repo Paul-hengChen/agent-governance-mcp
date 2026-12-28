@@ -18,6 +18,7 @@
     "pm": ".claude/skills/agc-pm/SKILL.md",
     "architect": ".claude/skills/agc-architect/SKILL.md"
   },
+  "conductorEvents": true,
   "launchOptions": {
     "lane": {
       "model": "sonnet",
