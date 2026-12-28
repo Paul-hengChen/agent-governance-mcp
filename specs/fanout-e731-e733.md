@@ -1,5 +1,5 @@
 # Fan-out: E731–E733（發版演練與發版 skill、CI 的兩個檢查、工具拋出錯誤時的回覆文字）
-base: 70165f8c    integration branch: integ/e731-e733
+base: 3585ecde    integration branch: integ/e731-e733
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
 **狀態：第 1 波（E731、E732、E733）派工中；沒有後續波次。**
@@ -72,3 +72,10 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-28 | 人類 | 核准票檔 E731、E732、E733、波次表（第 1 波三張，沒有相依）、裁決 Q1–Q3、五份文字與 *Settled while cutting* 的 20 點 | `docs/discussions/2026-12-28-release-preparation-ci-checks-and-tool-error-text.md`（`## Approval`，spec-workshop 核准），commit `46e71cbb` |
 | 2026-12-28 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（3 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單，`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e727-e728.md` | 本整合者 session |
+| 2026-12-28 | 整合者 | 派工第 1 波：清單經 PR #544 合進 `main`（merge `3585ecde`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，信箱建好、監看 baseline 0）；用 `lane-launch.mjs` 啟動，三條 lane | 本整合者 session |
+| 2026-12-28 | 整合者 | cut 預審：e731（T-E731-01..03，S1–S4，lane commit `e7161f2a`）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；略過 architect | e731 to-integrator#1 |
+| 2026-12-28 | 整合者 | cut 預審：e732（T-E732-01..08，S1–S17，lane commit `3c1816ce`）第一次就 `close`；`check --cut` 0 out of bounds；追加情境四個 S14–S17（同一 checkout 再演練一次；哪些字算票號；沒有 tag、引用的檔案不存在、在子目錄執行；選項缺值），都是票的 Context 已定、原情境沒有驗的行為；不需要更新基準；略過 architect | e732 to-integrator#1 |
+| 2026-12-28 | 整合者 | cut 預審：e733（T-E733-01..04，S1–S9，lane commit `a14f22c6`）第一次就 `close`；`check --cut` 0 out of bounds；追加情境一個 S9（`dist/` 下被 ignore 的檔案不算錯誤），是票的 Context 已定的行為；不需要更新基準；略過 architect | e733 to-integrator#1 |
+| 2026-12-28 | 整合者 | lane 驗證：e731 @ `c8beac1d`，CI run 52276497367 綠，`fanout check` 17 檔 0 out of bounds，T-E731-01..03 的 PASS 證據相符（第 1 輪就通過，全套 5521/5521），票檔只動 lane 可以改的部分、追加 S5（被拒的參數與未知工具的回覆維持原樣），S4 的指令 exit 0，沒有新發現 | e731 to-integrator#2 |
+| 2026-12-28 | 整合者 | cut 再預審：e733 在審查第 1 輪退回（情境缺口：git 不能執行時的結果沒有情境）後追加 S12 與 T-E733-05（lane commit `6699bf3d`），`close`；只釘住腳本現有的行為（exit 2，本 repo 對新指令的規則），程式不改，`check --cut` 0 out of bounds | e733 to-integrator#2 |
+| 2026-12-28 | 整合者 | lane 驗證：e733 @ `54ad67e8`，CI run 52282934701 綠（`Check built output`、`Check document tables` 在 Node 20、22 都通過），`fanout check` 21 檔 0 out of bounds，T-E733-01..05 的 PASS 證據相符（第 1 輪因一個情境缺口退回，第 2 輪通過，全套 5525/5525），票檔只動 lane 可以改的部分、追加 S9–S12，S6–S8 的指令 exit 0，沒有新發現；兩則 optional 意見不開票，列在接手步驟 | e733 to-integrator#3 |
