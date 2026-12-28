@@ -82,3 +82,38 @@ ok
 
 ### Verdict
 CHANGES_REQUESTED — the implementation holds and needs no change, but one refusal and one condition that the ticket decides can be taken out of `check-entry.mjs` with every test still green.
+
+## Round 3 — APPROVED — by code-reviewer
+
+covers: T-E732-01, T-E732-02, T-E732-03, T-E732-04, T-E732-05, T-E732-06, T-E732-07, T-E732-08
+
+### Summary
+Since round 2 only tests and evidence changed: the test of S10 gives its unknown option a value, and S27, S28 and S29 are new with one test each. No source file changed. This round read the whole diff again and broke the new code in 74 ways, one at a time, in a scratch copy: `check-entry.mjs`, `release.mjs`, `release.yml` and the list of tracked skill files.
+
+### AC Completeness
+S1 to S17 — implemented — as in round 1; the source is the same. S18 to S29, which stand only in the ticket, are implemented too.
+
+### Correctness
+The three findings of round 2 are closed: the refusal of an unknown option taken out turns S10 red, the check of a letter on the second id turns S27 red, and context citations resolved from the current directory turn S28 red.
+
+71 of the 74 changes turn at least one test red. No check, refusal or condition that was taken out stays unnoticed. The three that stay green change what a line does and take nothing out; the code as it stands is right in the first two, and the ticket does not decide the third:
+
+recommended — test/e732-check-entry.test.mjs — a separator that allows other words beside the dash (`E1) - see E4` read as a range) turns no test red. S15 and S27 have no pair of ids with a dash and a word between them.
+optional — test/e732-check-entry.test.mjs — a `--has` text compared without regard to upper and lower case turns no test red; S20 holds only that a text is no pattern.
+optional — test/e732-check-entry.test.mjs — a relative `--file` is read from the current directory, as usual; no scenario says so and no test uses a relative path.
+optional — — — the new dry run has not run on a GitHub runner; the tests read the workflow file and run the script on a fixture repository.
+
+### Quality
+ok
+
+### Architecture
+ok
+
+### Security
+ok
+
+### Performance
+ok
+
+### Verdict
+APPROVED — every scenario is implemented and held by a test or a command that passes, and no finding blocks it.

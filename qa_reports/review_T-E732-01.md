@@ -79,3 +79,47 @@ Round 2. The five findings of round 1 are closed: S22 to S26 each go red with th
 - S25 — test/e732-check-entry.test.mjs — S25 — green; red with exit 2 changed to 1 — pass
 - S26 — test/e732-prepare-no-push.test.mjs — S26 — green; red with the refusal taken out — pass
 
+## 2026-12-28T11:27:15.587Z — PASS — by code-reviewer
+
+suite-result: 5541/5541 passed, 0 failed, exit code 0 (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- node --test test/*.test.mjs (tap and scenario reporters))
+
+Round 3: approved. The three findings of round 2 are closed (S10 with a value for the unknown option, S27, S28), S29 is new, and no source file changed since round 2. 74 changes of the new code, one at a time in a scratch copy: 71 turn a test red; the 3 that stay green take no check out and are listed as recommended or optional in the review report. Pretest, npm audit (no high finding), check:md-tables, the lane ownership check (0 out of bounds), the citation check of the agent map and the scenario check exit 0. The new dry run has not run on a GitHub runner.
+
+## Expected-Red Diff
+
+- manifest entries: 20
+- still red: 0
+- red off manifest: 0
+
+## AC Execution Log
+
+- S1 — test/e405-release-workflow.test.mjs, AC-W3, in the full suite — passed — pass
+- S2 — test/e405-release-workflow.test.mjs, AC-W6, in the full suite — passed — pass
+- S3 — test/e732-prepare-no-push.test.mjs, S3, in the full suite — passed — pass
+- S4 — test/e732-prepare-no-push.test.mjs, S4, in the full suite — passed — pass
+- S5 — test/e732-prepare-no-push.test.mjs, S5, in the full suite — passed — pass
+- S6 — test/e732-prepare-no-push.test.mjs, S6, in the full suite — passed — pass
+- S7 — test/e732-check-entry.test.mjs, S7, in the full suite — passed — pass
+- S8 — test/e732-check-entry.test.mjs, S8, in the full suite — passed — pass
+- S9 — test/e732-check-entry.test.mjs, S9, in the full suite — passed — pass
+- S10 — test/e732-check-entry.test.mjs, S10, in the full suite — passed — pass
+- S11 — the command of the ticket: cmp of the five texts with the folder of the record — exit 0 — pass
+- S12 — the command of the ticket: sed and grep on CLAUDE.md — exit 0 — pass
+- S13 — test/e178a-integrator-role.test.mjs, AC16, in the full suite — passed — pass
+- S14 — test/e732-prepare-no-push.test.mjs, S14, in the full suite — passed — pass
+- S15 — test/e732-check-entry.test.mjs, S15, in the full suite — passed — pass
+- S16 — test/e732-check-entry.test.mjs, S16, in the full suite — passed — pass
+- S17 — test/e732-check-entry.test.mjs, S17, in the full suite — passed — pass
+- S18 — test/e405-release-workflow.test.mjs, S18, in the full suite — passed — pass
+- S19 — test/e732-check-entry.test.mjs, S19, in the full suite — passed — pass
+- S20 — test/e732-check-entry.test.mjs, S20, in the full suite — passed — pass
+- S21 — test/e732-check-entry.test.mjs, S21, in the full suite — passed — pass
+- S22 — test/e732-check-entry.test.mjs, S22, in the full suite — passed — pass
+- S23 — test/e732-check-entry.test.mjs, S23, in the full suite — passed — pass
+- S24 — test/e732-check-entry.test.mjs, S24, in the full suite — passed — pass
+- S25 — test/e732-check-entry.test.mjs, S25, in the full suite — passed — pass
+- S26 — test/e732-prepare-no-push.test.mjs, S26, in the full suite — passed — pass
+- S27 — test/e732-check-entry.test.mjs, S27, in the full suite — passed — pass
+- S28 — test/e732-check-entry.test.mjs, S28, in the full suite — passed — pass
+- S29 — test/e732-check-entry.test.mjs, S29, in the full suite — passed — pass
+

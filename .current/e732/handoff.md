@@ -1,9 +1,9 @@
 ---
 schema_version: 18
 active_feature: "e732-release-rehearsal"
-status: "In_Progress"
-last_updated: "2026-12-28T11:17:13.081Z"
-last_agent: "sr-engineer"
+status: "PASS"
+last_updated: "2026-12-28T11:27:15.610Z"
+last_agent: "code-reviewer"
 cut_approved: true
 dispatch_pins:
   pm: "sonnet"
@@ -12,23 +12,28 @@ dispatch_pins:
   code-reviewer: "opus"
   qa-engineer: "opus"
 evidence_schema: 4
-next_role: "code-reviewer"
-dispatched_at: "2026-12-28T11:17:13.081Z"
+review_verdict: "APPROVED"
 dispatch_mechanism: "task"
 dispatch_mechanism_tier: "opus"
-review_round: 2
-hop_count: 9
+review_round: 0
+hop_count: 10
 review_rounds_total: 2
 ---
 # Handoff State
 
 ## Completed
-- (none)
+- [x] T-E732-01
+- [x] T-E732-02
+- [x] T-E732-03
+- [x] T-E732-04
+- [x] T-E732-05
+- [x] T-E732-06
+- [x] T-E732-07
+- [x] T-E732-08
 
 ## Pending & Handoff Notes
-- sr-engineer: re-checked after code-reviewer Round 2 — T-E732-02 T-E732-03 ready for code review; nothing to build, no source file and no test changed in this hop
-- sr-engineer: both test/e732-*.test.mjs files 23 of 23; build 0 errors with dist/ unchanged; npm audit --audit-level=high exit 0 (1 low, 6 moderate); both command scenarios of the ticket exit 0; check:md-tables and check:no-comments exit 0; lane ownership check 0 out of bounds
-- sr-engineer: full suite not run in this hop; the last full run is qa-engineer's, 5541 of 5541 as it reports
+- code-reviewer: e732-release-rehearsal PASS
+- review_report: review_reports/review_T-E732-01.md
 - The new dry run has not run on a GitHub runner.
 
 ---
