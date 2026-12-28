@@ -158,7 +158,7 @@ export function createRunner({ root = ROOT, dryRun = false, spawn = spawnSync, e
 
 const USAGE_TEXT = `Usage:
   node .claude/skills/agc-release-engineer/scripts/release.mjs start   --bump <patch|minor|major> --tickets <E1[,E2…]|none> --work-dir <dir> [--dry-run]
-  node .claude/skills/agc-release-engineer/scripts/release.mjs prepare --version X.Y.Z --state <file> --tickets <E1[,E2…]|none> --message-file <file> [--dry-run]
+  node .claude/skills/agc-release-engineer/scripts/release.mjs prepare --version X.Y.Z --state <file> --tickets <E1[,E2…]|none> --message-file <file> [--no-push] [--dry-run]
   node .claude/skills/agc-release-engineer/scripts/release.mjs publish --version X.Y.Z [--dry-run]
   node .claude/skills/agc-release-engineer/scripts/release.mjs --help
 `;
@@ -178,15 +178,17 @@ export function parseArgs(argv) {
   const [phase, ...rest] = argv;
   if (!Object.hasOwn(FLAGS, phase ?? "")) throw usage(`unknown or missing phase ${JSON.stringify(phase ?? null)} — expected start, prepare or publish`);
   const seen = {};
-  let dryRun = false;
+  let dryRun = false, noPush = false;
   for (let i = 0; i < rest.length; i++) {
     const flag = rest[i];
     if (flag === "--dry-run" && !dryRun) { dryRun = true; continue; }
+    if (flag === "--no-push" && phase === "prepare" && !noPush) { noPush = true; continue; }
     if (!FLAGS[phase].includes(flag) || Object.hasOwn(seen, flag)) throw usage(`unknown or repeated flag ${flag} for ${phase}`);
     const value = rest[++i];
     if (value === undefined || value.startsWith("--")) throw usage(`${flag} requires a value`);
     seen[flag] = value;
   }
+  if (noPush && dryRun) throw usage("--no-push and --dry-run exclude each other");
   const missing = FLAGS[phase].find((f) => (phase === "start" || f !== "--tickets") && !Object.hasOwn(seen, f));
   if (missing) throw usage(`${phase} requires ${missing}`);
   if (phase === "start") {
@@ -195,7 +197,7 @@ export function parseArgs(argv) {
   }
   if (!SEMVER.test(seen["--version"])) throw usage(`--version must be X.Y.Z without a leading v (got ${seen["--version"]})`);
   if (phase !== "prepare") return { phase, version: seen["--version"], dryRun };
-  return { phase, version: seen["--version"], dryRun, statePath: seen["--state"], tickets: parseTickets(seen["--tickets"]), messageFile: seen["--message-file"] };
+  return { phase, version: seen["--version"], dryRun, noPush, statePath: seen["--state"], tickets: parseTickets(seen["--tickets"]), messageFile: seen["--message-file"] };
 }
 
 export function checkScope(statusPaths) {
@@ -698,6 +700,7 @@ async function step8aCommitPushPr(ctx) {
     const res = r.mutate("git", ["commit", "-F", path.resolve(opts.messageFile)], { step: "8a-4" });
     if (res.status !== 0) throw new ReleaseStop("MUTATION_FAILED", failedAt(ctx, "git commit", res, "8a-4"));
   }
+  if (opts.noPush) { ctx.okSuffix = " — committed, not pushed"; return; }
   const head = ctx.commitMade ? gitOut(r, ["rev-parse", "HEAD"], "8a-5") : null;
   const upstream = head && gitOut(r, ["rev-parse", "--verify", "--quiet", "@{u}"], "8a-5");
   if (head && head === upstream) ctx.out(`release: [8a-5] push skipped — the upstream of ${rel} is already at ${head}\n`);
