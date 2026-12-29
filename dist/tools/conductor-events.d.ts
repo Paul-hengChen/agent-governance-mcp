@@ -17,6 +17,27 @@ export interface QuestionSubject {
     ticket?: string;
     topic?: string;
 }
+export interface MailedQuestion extends QuestionSubject {
+    mail: number;
+    text: string;
+    asked?: string;
+    deadline?: string;
+}
+export type ReplyAnswer = {
+    answer: "pick";
+    mail: number;
+    token: string;
+} | {
+    answer: "recommended";
+    mail: number;
+} | {
+    answer: "ratify" | "overturn";
+    rulings: number[];
+} | {
+    answer: "accept";
+    ticket: string;
+    scenarios?: string[];
+};
 export interface ListWaiting {
     rulings: number[];
     checks: {
@@ -66,7 +87,14 @@ export type ConductorEvent = RunStarted | {
     kind: "human-only" | "progress";
     text: string;
     manifest: string;
-} & ListWaiting) | {
+} & ListWaiting) | ({
+    type: "reply";
+    kind: "progress";
+    text: string;
+    reply: number;
+    manifest: string;
+    by?: string;
+} & ReplyAnswer) | {
     type: "close-window-by-hand";
     kind: "human-only";
     text: string;
@@ -116,5 +144,6 @@ export declare const EVENTS_OUT: {
 export declare const formatUtcSecond: (d: Date) => string;
 export declare function runStartedEvent(record: string, target: string, start?: RunStart): RunStarted;
 export declare function pathMarker(primary: string): (text: string) => string;
+export declare function readQuestion(gitCommonDir: string, mail: number): MailedQuestion | undefined;
 export declare function openConductorEvents(ctx: ConductorContext, deps: Pick<ConductorDeps, "now" | "err">): ConductorEventLog | undefined;
 //# sourceMappingURL=conductor-events.d.ts.map

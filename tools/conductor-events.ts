@@ -14,6 +14,12 @@ const HOME_MARK = "~";
 export interface RunStart { window: string; by?: string }
 export type RunStarted = { type: "run-started"; kind: "progress"; text: string; record: string; target: string } & Partial<RunStart>;
 export interface QuestionSubject { manifest?: string; ticket?: string; topic?: string }
+export interface MailedQuestion extends QuestionSubject { mail: number; text: string; asked?: string; deadline?: string }
+export type ReplyAnswer =
+  | { answer: "pick"; mail: number; token: string }
+  | { answer: "recommended"; mail: number }
+  | { answer: "ratify" | "overturn"; rulings: number[] }
+  | { answer: "accept"; ticket: string; scenarios?: string[] };
 export interface ListWaiting { rulings: number[]; checks: { ticket: string; scenarios: string[] }[] }
 
 export type RefusedCommand = "state" | "open" | "close" | "wake" | "wave-done" | "check";
@@ -26,6 +32,7 @@ export type ConductorEvent =
   | { type: "run-ended"; kind: "progress" | "human-only"; text: string; manifest: string; waiting: { lane: string; why: string[] }[] }
   | ({ type: "question"; kind: "timed-question" | "human-only"; text: string; mail: number; window: string; asked?: string; deadline?: string } & QuestionSubject)
   | ({ type: "list"; kind: "human-only" | "progress"; text: string; manifest: string } & ListWaiting)
+  | ({ type: "reply"; kind: "progress"; text: string; reply: number; manifest: string; by?: string } & ReplyAnswer)
   | { type: "close-window-by-hand"; kind: "human-only"; text: string }
   | { type: "integrator-gone"; kind: "problem"; text: string; wave: number; window: string }
   | { type: "window-not-closed"; kind: "problem"; text: string; window: string; of: "integrator" | "conductor" }
@@ -113,6 +120,21 @@ function appendEvents(file: string, events: ConductorEvent[], primary: string, n
   const lines = fresh.map((event, i) =>
     `${JSON.stringify({ v: EVENTS_VERSION, seq: last + 1 + i, at, ...event }, (_key, value: unknown) => (typeof value === "string" ? mark(value) : value))}\n`);
   fs.appendFileSync(file, (text === "" || text.endsWith("\n") ? "" : "\n") + lines.join(""));
+}
+
+export function readQuestion(gitCommonDir: string, mail: number): MailedQuestion | undefined {
+  const line = writtenLines(readIfThere(path.join(gitCommonDir, CONDUCTOR_EVENTS_FILE)))
+    .find((written) => written.type === "question" && written.mail === mail);
+  if (line === undefined) return undefined;
+  const filled = (value: unknown): string | undefined => (typeof value === "string" && value !== "" ? value : undefined);
+  const time = (value: unknown): string | undefined => {
+    const text = filled(value);
+    return text === undefined || Number.isNaN(Date.parse(text)) ? undefined : text;
+  };
+  return {
+    mail, text: filled(line.text) ?? "", asked: time(line.asked), deadline: time(line.deadline),
+    manifest: filled(line.manifest), ticket: filled(line.ticket), topic: filled(line.topic),
+  };
 }
 
 export function openConductorEvents(ctx: ConductorContext, deps: Pick<ConductorDeps, "now" | "err">): ConductorEventLog | undefined {
