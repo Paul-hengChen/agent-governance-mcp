@@ -3,14 +3,14 @@ import { type ConductorEventLog } from "./conductor-events.js";
 import { type DispatchableLane } from "./fanout-manifest.js";
 import { type Clock, type GitRunner, type LaunchDeps, type MailboxMessage, type WindowDriver } from "./lane-launch.js";
 import { type PrHostResolution } from "./pr-host.js";
-import { type UnattendedCommand } from "./unattended.js";
+import { type OutsideChoice, type UnattendedCommand } from "./unattended.js";
 export declare const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export declare const CONDUCTOR_START_FILE = "agc-conductor-start.json";
 export declare const CONDUCTOR_STATE_VERSION = 1;
 export declare const INTEGRATOR_SLASH_LINE: string;
 export declare const CONDUCTOR_SLASH_LINE: string;
-export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | start --record <record> [--by <label>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
+export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | start --record <record> [--by <label>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | reply (--mail <n> (--recommended | --pick <token>) | (--ratify <n>[,<n>\u2026] | --overturn <n> | --accept <id> [--scenarios <ids>]) [--manifest <manifest>]) [--by <label>] | take-answers [--manifest <manifest>]";
 export declare const fanoutLine: (record: string) => string;
 export declare const takeoverLine: (manifest: string, n: number) => string;
 export declare const conductorTakeoverLine: (manifest: string, n: number) => string;
@@ -79,6 +79,14 @@ export declare const CONDUCTOR_OUT: {
     recordNotInPrimary: (key: string) => string;
     startBadPath: string;
     startBadLabel: string;
+    replyBadToken: string;
+    replyBadId: string;
+    replyBadManifest: string;
+    replyBadLabel: string;
+    replyNeedsMode: (reasons: string[]) => string;
+    replySwitchedOff: string;
+    replyNeedsEvents: string;
+    integratorNotMailed: (why: string) => string;
     startNotRepo: string;
     started: (id: string, record: string) => string;
     runUnderWay: (record: string, wave: number, step: string) => string;
@@ -247,6 +255,21 @@ interface WaitingLane {
     why: string[];
 }
 export declare function conductorCheck(ctx: ConductorContext, deps: ConductorDeps): Promise<number>;
+type OutsideAnswer = {
+    kind: "pick";
+    mail: number;
+    token: string;
+} | {
+    kind: "recommended";
+    mail: number;
+} | Extract<OutsideChoice, {
+    kind: "ratify" | "overturn" | "accept";
+}>;
+interface OutsideRequest {
+    answer: OutsideAnswer;
+    manifest?: string;
+    by?: string;
+}
 export type ConductorCommand = {
     cmd: "state";
 } | {
@@ -271,6 +294,9 @@ export type ConductorCommand = {
     cmd: "unattended";
     command: UnattendedCommand;
     manifest?: string;
+} | {
+    cmd: "reply";
+    request: OutsideRequest;
 };
 export declare function parseConductorArgv(argv: string[]): ConductorCommand | undefined;
 export declare function runConductorCli(argv: string[], deps: ConductorDeps, cwd: string): Promise<number>;

@@ -5,26 +5,27 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { withFileLock } from "../guards/file-lock.js";
 import { loadConfig, resolveLaunchOptions, resolveTicketDir, resolveWaveDoneAt, } from "./config.js";
-import { EVENTS_OUT, formatUtcSecond, openConductorEvents, pathMarker, runStartedEvent, } from "./conductor-events.js";
+import { EVENTS_OUT, formatUtcSecond, openConductorEvents, pathMarker, readQuestion, runStartedEvent, } from "./conductor-events.js";
 import { isManifestClosed, parseManifest, resolveWorktree, splitRow } from "./fanout-manifest.js";
 import { parseWaveTable } from "./fanout-waves.js";
 import { OUT as LAUNCH_OUT, WAKE_LINE, WINDOW_DRIVER_SETTING, branchTip, closeWindow, createChosenDriver, createHostDeps, hasFinishRecord, heldLanes, hostRefusals, laneStoppedTickets, launchCommand, launchStatePaths, oldSlashLine, parseMailboxMessages, readLaunchState, readWindowFacts, resolveLaunchContext, runLaneLaunch, sendText, startSession, } from "./lane-launch.js";
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { prHostNotSetHint, resolvePrHost } from "./pr-host.js";
 import { parseTicketFile } from "./ticket-file.js";
-import { UNATTENDED_OUT, runUnattended, splitScenarioIds } from "./unattended.js";
+import { UNATTENDED_OUT, answerableQuestion, runUnattended, splitScenarioIds, storeFromOutside, } from "./unattended.js";
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export const CONDUCTOR_START_FILE = "agc-conductor-start.json";
 export const CONDUCTOR_STATE_VERSION = 1;
 export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
 export const CONDUCTOR_SLASH_LINE = oldSlashLine("conductor");
-export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | start --record <record> [--by <label>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
+export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | start --record <record> [--by <label>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | reply (--mail <n> (--recommended | --pick <token>) | (--ratify <n>[,<n>…] | --overturn <n> | --accept <id> [--scenarios <ids>]) [--manifest <manifest>]) [--by <label>] | take-answers [--manifest <manifest>]";
 export const fanoutLine = (record) => `fan-out ${record}`;
 export const takeoverLine = (manifest, n) => `接手 ${manifest}，開始第 ${n} 波次`;
 export const conductorTakeoverLine = (manifest, n) => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
 export const CONDUCTOR_STEPS = ["opening", "integrator-open", "wave-closed", "integrator-gone", "done"];
 const DASH = "—";
+const CONFIG_KEY = ".current/.config.json";
 const LAUNCHER_FIX = new Map([
     [LAUNCH_OUT.refusedTier, '; fix: the human sets "cutApprovalAutoTier": { "manifest": true } in .current/.config.json — the conductor never sets it'],
     [LAUNCH_OUT.refusedNoWindowProgram, "; fix: install iTerm2 or tmux"],
@@ -80,6 +81,14 @@ export const CONDUCTOR_OUT = {
     recordNotInPrimary: (key) => `${key} is not in the primary checkout; fix: name the copy of the record in the primary checkout`,
     startBadPath: 'conductor: start takes a record path of letters, digits, ".", "_", "-" and "/", relative to the repository root',
     startBadLabel: 'conductor: start takes a label of 1 to 64 letters, digits, ".", "_", "-", "@" and ":"',
+    replyBadToken: "conductor: reply takes a token of 1 to 8 letters or digits",
+    replyBadId: 'conductor: reply takes a ticket id and scenario ids of 1 to 64 letters, digits, ".", "_" and "-"',
+    replyBadManifest: 'conductor: reply takes a manifest path of letters, digits, ".", "_", "-" and "/", relative to the repository root',
+    replyBadLabel: 'conductor: reply takes a label of 1 to 64 letters, digits, ".", "_", "-", "@" and ":"',
+    replyNeedsMode: (reasons) => `reply needs unattended mode — ${reasons.join(" and ")}`,
+    replySwitchedOff: `reply is switched off — "conductorAnswers" is not true in ${CONFIG_KEY}`,
+    replyNeedsEvents: `reply needs the event file — "conductorEvents" is not true in ${CONFIG_KEY}`,
+    integratorNotMailed: (why) => `conductor: integrator not mailed — ${why}`,
     startNotRepo: "this directory is not inside a git repository",
     started: (id, record) => `started conductor — window ${id}, record ${record}`,
     runUnderWay: (record, wave, step) => `a run is under way — record ${record}, wave ${wave}, step ${step}`,
@@ -225,7 +234,6 @@ async function settleStartNote(paths, judge, settle) {
     }
 }
 export const DEFAULT_TARGET = "main";
-const CONFIG_KEY = ".current/.config.json";
 export function conductorRun(primary, target) {
     return { target, config: loadConfig(primary) };
 }
@@ -1203,6 +1211,21 @@ async function integratorOpen(deps, state, manifestKey) {
         return true;
     }
 }
+const manifestKeyOf = (primary, named) => insideKey(toPrimaryKey(primary, path.resolve(primary, named)));
+function unattendedContext(ctx, deps, paths, state, manifestKey) {
+    return {
+        ...ctx,
+        mailboxDir: paths.mailboxDir,
+        manifestKey,
+        run: state?.manifest === manifestKey ? { step: state.step, wave: state.wave } : undefined,
+        recordNames,
+        integratorOpen: () => integratorOpen(deps, state, manifestKey),
+        mailIntegrator: (message) => appendConductorReply(paths.toIntegrator, { ...message, time: deps.now() }),
+        out: deps.out,
+        refuse: (reason) => deps.err(CONDUCTOR_OUT.refused(reason)),
+        now: deps.now,
+    };
+}
 async function conductorUnattended(ctx, deps, command, manifest) {
     const refuse = (reason) => deps.err(CONDUCTOR_OUT.refused(reason));
     const l = load(ctx, deps);
@@ -1214,7 +1237,7 @@ async function conductorUnattended(ctx, deps, command, manifest) {
         refuse(UNATTENDED_OUT.refusedNoManifest);
         return 2;
     }
-    const manifestKey = insideKey(toPrimaryKey(ctx.primary, path.resolve(ctx.primary, named)));
+    const manifestKey = manifestKeyOf(ctx.primary, named);
     if (manifestKey === undefined) {
         refuse(UNATTENDED_OUT.refusedUnreadable(named));
         return 2;
@@ -1222,26 +1245,97 @@ async function conductorUnattended(ctx, deps, command, manifest) {
     const printed = [];
     let waiting;
     const code = await runUnattended({
-        ...ctx,
-        mailboxDir: paths.mailboxDir,
-        manifestKey,
-        run: state?.manifest === manifestKey ? { step: state.step, wave: state.wave } : undefined,
-        recordNames,
-        integratorOpen: () => integratorOpen(deps, state, manifestKey),
-        mailIntegrator: (message) => appendConductorReply(paths.toIntegrator, { ...message, time: deps.now() }),
+        ...unattendedContext(ctx, deps, paths, state, manifestKey),
         out: (line) => {
             deps.out(line);
             printed.push(line);
         },
-        refuse,
         listed: (shown) => { waiting = shown; },
-        now: deps.now,
     }, command);
     if (waiting !== undefined) {
         const kind = printed[0] === UNATTENDED_OUT.empty(manifestKey) ? "progress" : "human-only";
         await deps.events?.add({ type: "list", kind, text: printed.join("\n"), manifest: manifestKey, ...waiting });
     }
     return code;
+}
+function replySwitchReasons(primary) {
+    const config = loadConfig(primary);
+    const mode = config.unattendedAfterMinutes === undefined ? ["unattendedAfterMinutes is not set"] : mergesWaitForAPerson(primary);
+    return [
+        ...(mode.length === 0 ? [] : [CONDUCTOR_OUT.replyNeedsMode(mode)]),
+        ...(config.conductorAnswers === true ? [] : [CONDUCTOR_OUT.replySwitchedOff]),
+        ...(config.conductorEvents === true ? [] : [CONDUCTOR_OUT.replyNeedsEvents]),
+    ];
+}
+function replyAnswer(answer) {
+    switch (answer.kind) {
+        case "pick": return { answer: "pick", mail: answer.mail, token: answer.token };
+        case "recommended": return { answer: "recommended", mail: answer.mail };
+        case "ratify": return { answer: "ratify", rulings: answer.rulings };
+        case "overturn": return { answer: "overturn", rulings: [answer.ruling] };
+        case "accept": return { answer: "accept", ticket: answer.id, scenarios: answer.scenarios };
+    }
+}
+async function conductorReply(ctx, deps, { answer, manifest, by }) {
+    const refuse = (...reasons) => {
+        for (const reason of reasons)
+            deps.err(CONDUCTOR_OUT.refused(reason));
+        return 1;
+    };
+    const missing = replySwitchReasons(ctx.primary);
+    if (missing.length > 0)
+        return refuse(...missing);
+    const l = load(ctx, deps);
+    if (!l.ok)
+        return 1;
+    const { paths, state } = l;
+    const recorded = state?.manifest ?? undefined;
+    let choice;
+    let named = manifest ?? recorded;
+    if ("mail" in answer) {
+        let line;
+        try {
+            line = readQuestion(ctx.gitCommonDir, answer.mail);
+        }
+        catch (e) {
+            return refuse(firstLine(errText(e)));
+        }
+        const found = answerableQuestion(answer.mail, line, recorded);
+        if (!found.ok)
+            return refuse(found.reason);
+        const { question } = found;
+        choice = answer.kind === "pick" ? { kind: "pick", question, token: answer.token } : { kind: "recommended", question };
+        named = found.manifest;
+    }
+    else {
+        choice = answer;
+    }
+    if (named === undefined)
+        return refuse(UNATTENDED_OUT.refusedNoManifest);
+    const manifestKey = manifestKeyOf(ctx.primary, named);
+    if (manifestKey === undefined)
+        return refuse(UNATTENDED_OUT.refusedUnreadable(named));
+    const outside = unattendedContext(ctx, deps, paths, state, manifestKey);
+    const stored = await storeFromOutside({
+        ...outside,
+        mailIntegrator: (message) => {
+            try {
+                outside.mailIntegrator(message);
+            }
+            catch (e) {
+                deps.err(CONDUCTOR_OUT.integratorNotMailed(firstLine(errText(e))));
+            }
+        },
+    }, choice, by);
+    if (stored === undefined)
+        return 1;
+    deps.out(stored.line);
+    await deps.events?.add({
+        type: "reply", kind: "progress", text: stored.line, reply: stored.number, manifest: manifestKey, ...replyAnswer(answer), by,
+    });
+    if (stored.hint !== undefined)
+        deps.out(stored.hint);
+    return 0;
 }
 const BARE = new Set(["state", "close", "wake", "wave-done", "check"]);
 const WAVE_RE = /^[1-9]\d*$/;
@@ -1299,6 +1393,54 @@ function parseUnattendedArgv(cmd, rest, allowed) {
     const reply = parseReply(flags);
     return reply === undefined ? undefined : wrap({ cmd: "answer", reply });
 }
+const OUTSIDE_KINDS = ["--mail", "--ratify", "--overturn", "--accept"];
+const OUTSIDE_FLAGS = new Set([...OUTSIDE_KINDS, "--recommended", "--pick", "--scenarios", "--manifest", "--by"]);
+const outsideNumber = (value) => (/^[1-9]\d{0,14}$/.test(value) ? Number(value) : undefined);
+function outsideAnswer(flags) {
+    const kinds = OUTSIDE_KINDS.filter((f) => flags.has(f));
+    const [kind] = kinds;
+    const token = flags.get("--pick");
+    const ids = flags.get("--scenarios");
+    const choosesOption = Number(token !== undefined) + Number(flags.has("--recommended"));
+    if (kinds.length !== 1 || choosesOption !== (kind === "--mail" ? 1 : 0))
+        return undefined;
+    if ((ids !== undefined && kind !== "--accept") || (flags.has("--manifest") && kind === "--mail"))
+        return undefined;
+    const value = flags.get(kind) ?? "";
+    switch (kind) {
+        case "--mail": {
+            const mail = outsideNumber(value);
+            if (mail === undefined)
+                return undefined;
+            return token === undefined ? { kind: "recommended", mail } : { kind: "pick", mail, token };
+        }
+        case "--ratify": {
+            const numbers = value.split(",");
+            const rulings = [...new Set(numbers.map(outsideNumber).filter((n) => n !== undefined))];
+            return rulings.length === numbers.length ? { kind: "ratify", rulings } : undefined;
+        }
+        case "--overturn": {
+            const ruling = outsideNumber(value);
+            return ruling === undefined ? undefined : { kind: "overturn", ruling };
+        }
+        case "--accept":
+            return ids === undefined ? { kind: "accept", id: value } : { kind: "accept", id: value, scenarios: [...new Set(splitScenarioIds(ids))] };
+    }
+}
+function parseOutside(rest) {
+    const flags = new Map();
+    for (let i = 0; i < rest.length; i++) {
+        const flag = rest[i];
+        if (!OUTSIDE_FLAGS.has(flag) || flags.has(flag))
+            return undefined;
+        const value = flag === "--recommended" ? "" : rest[++i];
+        if (value === undefined || OUTSIDE_FLAGS.has(value))
+            return undefined;
+        flags.set(flag, value);
+    }
+    const answer = outsideAnswer(flags);
+    return answer === undefined ? undefined : { cmd: "reply", request: { answer, manifest: flags.get("--manifest"), by: flags.get("--by") } };
+}
 function flagValues(rest, allowed) {
     if (rest.length === 0 || rest.length % 2 !== 0)
         return undefined;
@@ -1318,6 +1460,8 @@ export function parseConductorArgv(argv) {
         return { cmd, prConfirmed: true };
     if (BARE.has(cmd))
         return rest.length === 0 ? { cmd } : undefined;
+    if (cmd === "reply")
+        return parseOutside(rest);
     const allowed = UNATTENDED_FLAGS.get(cmd);
     if (allowed !== undefined)
         return parseUnattendedArgv(cmd, rest, allowed);
@@ -1377,9 +1521,36 @@ async function runStart(request, deps, cwd) {
     const record = toPrimaryKey(ctx.primary, path.resolve(cwd, request.record));
     if (!isStartPath(record))
         return wrong(CONDUCTOR_OUT.startBadPath);
-    const mark = pathMarker(ctx.primary);
-    const marked = { ...deps, out: (line) => deps.out(mark(line)), err: (line) => deps.err(mark(line)) };
-    return conductorStart(ctx, marked, { ...request, record });
+    return conductorStart(ctx, markedDeps(deps, ctx.primary), { ...request, record });
+}
+function replyFormProblem({ answer, manifest, by }) {
+    const isId = (id) => /^[\p{L}\p{M}\p{Nd}._-]{1,64}$/u.test(id);
+    if (answer.kind === "pick" && !/^[\p{L}\p{M}\p{Nd}]{1,8}$/u.test(answer.token))
+        return CONDUCTOR_OUT.replyBadToken;
+    if (answer.kind === "accept" && !(isId(answer.id) && answer.scenarios?.length !== 0 && (answer.scenarios ?? []).every(isId))) {
+        return CONDUCTOR_OUT.replyBadId;
+    }
+    if (manifest !== undefined && !isStartPath(manifest))
+        return CONDUCTOR_OUT.replyBadManifest;
+    return by === undefined || isStartLabel(by) ? undefined : CONDUCTOR_OUT.replyBadLabel;
+}
+const markedDeps = (deps, primary) => {
+    const mark = pathMarker(primary);
+    return { ...deps, out: (line) => deps.out(mark(line)), err: (line) => deps.err(mark(line)) };
+};
+async function runReply(request, deps, cwd) {
+    const problem = replyFormProblem(request);
+    if (problem !== undefined) {
+        deps.err(problem);
+        return 2;
+    }
+    const ctx = resolveConductorContext(cwd, deps.git);
+    if ("error" in ctx) {
+        deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.startNotRepo));
+        return 1;
+    }
+    const marked = markedDeps(deps, ctx.primary);
+    return conductorReply(ctx, { ...marked, events: openConductorEvents(ctx, marked) }, request);
 }
 export async function runConductorCli(argv, deps, cwd) {
     const parsed = parseConductorArgv(argv);
@@ -1389,6 +1560,8 @@ export async function runConductorCli(argv, deps, cwd) {
     }
     if (parsed.cmd === "start")
         return runStart(parsed.request, deps, cwd);
+    if (parsed.cmd === "reply")
+        return runReply(parsed.request, deps, cwd);
     let command = parsed;
     if (command.cmd === "open" || command.cmd === "precheck") {
         const t = command.target;
