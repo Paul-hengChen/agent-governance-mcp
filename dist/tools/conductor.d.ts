@@ -7,6 +7,7 @@ import { type OutsideChoice, type UnattendedCommand } from "./unattended.js";
 export declare const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export declare const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export declare const CONDUCTOR_START_FILE = "agc-conductor-start.json";
+export declare const CONDUCTOR_REPLIES_FILE = "agc-conductor-replies.json";
 export declare const CONDUCTOR_STATE_VERSION = 1;
 export declare const INTEGRATOR_SLASH_LINE: string;
 export declare const CONDUCTOR_SLASH_LINE: string;
@@ -14,6 +15,7 @@ export declare const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state 
 export declare const fanoutLine: (record: string) => string;
 export declare const takeoverLine: (manifest: string, n: number) => string;
 export declare const conductorTakeoverLine: (manifest: string, n: number) => string;
+export declare const conductorRepliesLine: (manifest: string) => string;
 export declare const CONDUCTOR_STEPS: readonly ["opening", "integrator-open", "wave-closed", "integrator-gone", "done"];
 export type ConductorStep = (typeof CONDUCTOR_STEPS)[number];
 export interface ConductorState {
@@ -48,6 +50,10 @@ export declare const CONDUCTOR_OUT: {
     conductorNotClosed: (id: string) => string;
     conductorReminder: string;
     conductorNotOpened: (why: string) => string;
+    conductorTold: (id: string, manifest: string) => string;
+    conductorOpenedForReplies: (id: string, manifest: string) => string;
+    conductorBeingOpened: string;
+    stateNotWritten: (why: string) => string;
     skipped: (n: number) => string;
     closedManifest: (manifest: string) => string;
     gone: (n: number, what: string, id: string) => string;
@@ -139,6 +145,7 @@ export interface ConductorDeps {
 export interface ConductorPaths {
     state: string;
     startNote: string;
+    openNote: string;
     mailboxDir: string;
     toLane: string;
     toIntegrator: string;

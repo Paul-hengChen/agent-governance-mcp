@@ -16,6 +16,7 @@ import { UNATTENDED_OUT, answerableQuestion, runUnattended, splitScenarioIds, st
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export const CONDUCTOR_START_FILE = "agc-conductor-start.json";
+export const CONDUCTOR_REPLIES_FILE = "agc-conductor-replies.json";
 export const CONDUCTOR_STATE_VERSION = 1;
 export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
 export const CONDUCTOR_SLASH_LINE = oldSlashLine("conductor");
@@ -23,6 +24,7 @@ export const CONDUCTOR_USAGE = "usage: node scripts/conductor.mjs state | open (
 export const fanoutLine = (record) => `fan-out ${record}`;
 export const takeoverLine = (manifest, n) => `接手 ${manifest}，開始第 ${n} 波次`;
 export const conductorTakeoverLine = (manifest, n) => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
+export const conductorRepliesLine = (manifest) => `接手調節 ${manifest}，有回覆待處理`;
 export const CONDUCTOR_STEPS = ["opening", "integrator-open", "wave-closed", "integrator-gone", "done"];
 const DASH = "—";
 const CONFIG_KEY = ".current/.config.json";
@@ -50,6 +52,10 @@ export const CONDUCTOR_OUT = {
     conductorNotClosed: (id) => `not closed conductor — window ${id}; close it by hand`,
     conductorReminder: "close the earlier conductor's window by hand — the conductor script did not open it",
     conductorNotOpened: (why) => `conductor not opened — ${why}; open a conductor session by hand`,
+    conductorTold: (id, manifest) => `told conductor — window ${id}, replies of ${manifest}`,
+    conductorOpenedForReplies: (id, manifest) => `opened conductor — window ${id}, for the replies of ${manifest}`,
+    conductorBeingOpened: "conductor being opened — it takes this reply too",
+    stateNotWritten: (why) => `conductor: state not written — ${why}`,
     skipped: (n) => `wave ${n} skipped — every lane has a finish record`,
     closedManifest: (manifest) => `manifest closed — ${manifest}; no later wave opened`,
     gone: (n, what, id) => `integrator gone — wave ${n} of ${what}, window ${id}; no new window opened`,
@@ -146,6 +152,7 @@ export function conductorPaths(gitCommonDir) {
     return {
         state: path.join(gitCommonDir, CONDUCTOR_STATE_FILE),
         startNote: path.join(gitCommonDir, CONDUCTOR_START_FILE),
+        openNote: path.join(gitCommonDir, CONDUCTOR_REPLIES_FILE),
         mailboxDir,
         toLane: path.join(mailboxDir, "to-lane.md"),
         toIntegrator: path.join(mailboxDir, "to-integrator.md"),
@@ -1276,6 +1283,134 @@ function replyAnswer(answer) {
         case "accept": return { answer: "accept", ticket: answer.id, scenarios: answer.scenarios };
     }
 }
+const withOpenNoteLock = (paths, act) => withFileLock(`${paths.openNote}.lock`, act);
+function doneRun(paths, manifestKey) {
+    const read = readConductorState(paths.state);
+    if (!read.ok || read.state?.step !== "done" || read.state.manifest !== manifestKey)
+        return undefined;
+    return { ...read.state, manifest: manifestKey };
+}
+function openUnderWay(paths, now) {
+    let note;
+    try {
+        note = JSON.parse(readText(paths.openNote));
+    }
+    catch {
+        return false;
+    }
+    return isObj(note) && typeof note.startedAt === "string" && Math.abs(now.getTime() - Date.parse(note.startedAt)) < START_NOTE_LIFE_MS;
+}
+function claimOpen(paths, deps, manifestKey, gone) {
+    return withOpenNoteLock(paths, () => {
+        const run = doneRun(paths, manifestKey);
+        if (run === undefined)
+            return "nobody";
+        const now = deps.now();
+        if (openUnderWay(paths, now))
+            return "being opened";
+        if (run.conductorWindowId !== gone)
+            return "changed";
+        const note = { startedAt: now.toISOString() };
+        writeJsonFile(paths.openNote, note);
+        return { run, note };
+    });
+}
+function recordRepliesConductor(paths, deps, run, window) {
+    const current = doneRun(paths, run.manifest);
+    if (current === undefined || current.record !== run.record || current.target !== run.target)
+        return;
+    const { version: _v, updatedAt: _u, ...rest } = current;
+    save(paths, deps, { ...rest, conductorWindowId: window });
+}
+async function endOpen(paths, deps, { run, note }, window) {
+    try {
+        await withOpenNoteLock(paths, () => {
+            try {
+                if (window !== undefined)
+                    recordRepliesConductor(paths, deps, run, window);
+            }
+            finally {
+                if (readText(paths.openNote) === jsonText(note))
+                    fs.rmSync(paths.openNote, { force: true });
+            }
+        });
+    }
+    catch (e) {
+        deps.err(CONDUCTOR_OUT.stateNotWritten(firstLine(errText(e))));
+    }
+}
+async function repliesConductorFailed(deps, error, window) {
+    const why = firstLine(error);
+    const text = CONDUCTOR_OUT.conductorNotOpened(window === undefined ? why : CONDUCTOR_OUT.conductorWindow(window, why));
+    deps.err(text);
+    await deps.events?.add({ type: "conductor-not-opened", kind: "problem", text });
+}
+async function tellWindow(deps, { manifest }, window) {
+    try {
+        if (!(await deps.driver.exists(window)))
+            return "gone";
+        await sendText(deps.driver, deps.clock, window, conductorRepliesLine(manifest));
+    }
+    catch (e) {
+        await repliesConductorFailed(deps, errText(e), window);
+        return "settled";
+    }
+    const text = CONDUCTOR_OUT.conductorTold(window, manifest);
+    deps.out(text);
+    await deps.events?.add({ type: "conductor-told", kind: "progress", text, window, manifest });
+    return "settled";
+}
+async function openForReplies(ctx, deps, paths, claim) {
+    const { manifest, target } = claim.run;
+    const { id, why } = await openConductorWindow(deps, () => conductorLaunchCommand(ctx, deps, "conductor", target), conductorRepliesLine(manifest));
+    if (id === undefined) {
+        await endOpen(paths, deps, claim);
+        return repliesConductorFailed(deps, why);
+    }
+    if (why !== undefined) {
+        try {
+            await closeWindow(deps.driver, deps.clock, id);
+        }
+        catch { }
+        await endOpen(paths, deps, claim);
+        return repliesConductorFailed(deps, why, id);
+    }
+    await endOpen(paths, deps, claim, id);
+    const text = CONDUCTOR_OUT.conductorOpenedForReplies(id, manifest);
+    deps.out(text);
+    await deps.events?.add({ type: "conductor-opened", kind: "progress", text, window: id });
+}
+async function tellConductor(ctx, deps, paths, manifestKey) {
+    const beingOpened = () => {
+        deps.out(CONDUCTOR_OUT.conductorBeingOpened);
+        return true;
+    };
+    try {
+        for (;;) {
+            const run = doneRun(paths, manifestKey);
+            if (run === undefined)
+                return false;
+            if (openUnderWay(paths, deps.now()))
+                return beingOpened();
+            const window = run.conductorWindowId;
+            if (window !== null && (await tellWindow(deps, run, window)) === "settled")
+                return true;
+            const claim = await claimOpen(paths, deps, manifestKey, window);
+            if (claim === "nobody")
+                return false;
+            if (claim === "being opened")
+                return beingOpened();
+            if (claim !== "changed") {
+                await openForReplies(ctx, deps, paths, claim);
+                return true;
+            }
+        }
+    }
+    catch (e) {
+        await repliesConductorFailed(deps, errText(e));
+        return true;
+    }
+}
 async function conductorReply(ctx, deps, { answer, manifest, by }) {
     const refuse = (...reasons) => {
         for (const reason of reasons)
@@ -1333,7 +1468,8 @@ async function conductorReply(ctx, deps, { answer, manifest, by }) {
     await deps.events?.add({
         type: "reply", kind: "progress", text: stored.line, reply: stored.number, manifest: manifestKey, ...replyAnswer(answer), by,
     });
-    if (stored.hint !== undefined)
+    const settled = await tellConductor(ctx, deps, paths, manifestKey);
+    if (!settled && stored.hint !== undefined)
         deps.out(stored.hint);
     return 0;
 }
