@@ -17,6 +17,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [6.5.0] - 2026-12-29
+
 MINOR release. It ships 4 backlog tickets landed on `main` since v6.4.0. Release gate
 `specs/release-cd-v6.5.0.md`. Semver: MINOR, because the ticket checker reports one more problem,
 `spec-workshop` takes one more step before the ticket review, and a tool call that ends in a thrown
