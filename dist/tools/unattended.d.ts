@@ -1,4 +1,5 @@
 import type { ConductorStep } from "./conductor.js";
+import type { ListWaiting } from "./conductor-events.js";
 import { type DispatchableLane } from "./fanout-manifest.js";
 export type ReplyRequest = {
     kind: "ratify";
@@ -48,6 +49,7 @@ export interface UnattendedContext {
     }) => void;
     out: (line: string) => void;
     refuse: (reason: string) => void;
+    listed?: (waiting: ListWaiting) => void;
     now: () => Date;
 }
 export declare const UNATTENDED_OUT: {

@@ -339,7 +339,12 @@ function waitingLines(ctx, ledger) {
     }));
     const awaitsPerson = (s) => s.why === "awaiting manual verification";
     const questions = stopped.filter((s) => !awaitsPerson(s) && !/^(waiting on|abandoned by) /.test(s.why));
-    return [
+    const unchecked = stopped.filter(awaitsPerson).flatMap(({ id, ticket }) => {
+        const covered = coveredScenarios(ledger, id, ticket.checks.map((c) => c.id));
+        const open = ticket.checks.filter((c) => !covered.has(c.id));
+        return open.length === 0 ? [] : [{ id, open }];
+    });
+    const lines = [
         ...questions.map(({ id, lane, ticket }) => {
             const reasons = left.flatMap((q) => (q.subject === id && q.why !== undefined ? [q.why] : []));
             return ticketLine(id, lane, ticket) + (reasons.length > 0 ? UNATTENDED_OUT.reason(reasons.join("；")) : "");
@@ -348,11 +353,9 @@ function waitingLines(ctx, ledger) {
             .map((l) => UNATTENDED_OUT.waitsForCut(l.lane)),
         ...left.filter((q) => !questions.some((s) => s.id === q.subject))
             .map((q) => `${q.subject}：${q.question}${q.why === undefined ? "" : UNATTENDED_OUT.reason(q.why)}`),
-        ...stopped.filter(awaitsPerson).flatMap(({ id, ticket }) => {
-            const covered = coveredScenarios(ledger, id, ticket.checks.map((c) => c.id));
-            return ticket.checks.filter((c) => !covered.has(c.id)).map((c) => `${id} ${c.id}：${c.what}`);
-        }),
+        ...unchecked.flatMap(({ id, open }) => open.map((c) => `${id} ${c.id}：${c.what}`)),
     ];
+    return { lines, checks: unchecked.map(({ id, open }) => ({ ticket: id, scenarios: open.map((c) => c.id) })) };
 }
 function ticketLine(id, lane, ticket) {
     const question = ticket?.question === undefined ? "" : ` — ${ticket.question}`;
@@ -385,7 +388,8 @@ function pendingItems(text) {
 async function list(ctx) {
     const ledger = readLedger(ctx);
     const rulings = unanswered(ledger);
-    const waiting = waitingLines(ctx, ledger);
+    const numbers = rulings.map((r) => r.ruling);
+    const { lines: waiting, checks } = waitingLines(ctx, ledger);
     const pending = pendingItems(ledger.text);
     const stored = ledger.waiting.map((r) => oneLine(r.rows[0]));
     const hint = stored.length > 0 && !(await ctx.integratorOpen()) ? [noIntegratorLine(ctx)] : [];
@@ -398,10 +402,11 @@ async function list(ctx) {
         ...(stored.length > 0 ? [UNATTENDED_OUT.stored(stored.length), ...stored, ...hint] : []),
     ];
     const lines = body.length === 0 ? [UNATTENDED_OUT.empty(ctx.manifestKey)] : [UNATTENDED_OUT.title(ctx.manifestKey), ...body];
+    ctx.listed?.({ rulings: numbers, checks });
     for (const line of lines)
         ctx.out(line);
     fs.mkdirSync(ctx.mailboxDir, { recursive: true });
-    replaceFile(listedFile(ctx), `${JSON.stringify({ rulings: rulings.map((r) => r.ruling) })}\n`);
+    replaceFile(listedFile(ctx), `${JSON.stringify({ rulings: numbers })}\n`);
     return 0;
 }
 function listTicket(ctx, id) {

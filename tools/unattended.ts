@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { withFileLock } from "../guards/file-lock.js";
 import { resolveTicketDir } from "./config.js";
 import type { ConductorStep } from "./conductor.js";
+import type { ListWaiting } from "./conductor-events.js";
 import {
   AGENT_DECIDER, DECIDERS, DECISIONS_HEADER, findHandoffSections, isNamedHeading, parseManifest, readAgentDecision, readsNone,
   resolveWorktree, splitRow, ticketIds, type AgentDecisionPart, type DispatchableLane,
@@ -41,6 +42,7 @@ export interface UnattendedContext {
   mailIntegrator: (message: { re: string; body: string }) => void;
   out: (line: string) => void;
   refuse: (reason: string) => void;
+  listed?: (waiting: ListWaiting) => void;
   now: () => Date;
 }
 
@@ -385,7 +387,7 @@ function questionsLeftToTheHuman(ledger: Ledger): LeftQuestion[] {
   });
 }
 
-function waitingLines(ctx: UnattendedContext, ledger: Ledger): string[] {
+function waitingLines(ctx: UnattendedContext, ledger: Ledger): { lines: string[]; checks: ListWaiting["checks"] } {
   const lanes = parseManifest(ledger.text).dispatchable;
   const findTicket = ticketLookup(ctx.primary);
   const launched = launchRecords(ctx);
@@ -397,8 +399,13 @@ function waitingLines(ctx: UnattendedContext, ledger: Ledger): string[] {
   }));
   const awaitsPerson = (s: { why: string }): boolean => s.why === "awaiting manual verification";
   const questions = stopped.filter((s) => !awaitsPerson(s) && !/^(waiting on|abandoned by) /.test(s.why));
+  const unchecked = stopped.filter(awaitsPerson).flatMap(({ id, ticket }) => {
+    const covered = coveredScenarios(ledger, id, ticket.checks.map((c) => c.id));
+    const open = ticket.checks.filter((c) => !covered.has(c.id));
+    return open.length === 0 ? [] : [{ id, open }];
+  });
 
-  return [
+  const lines = [
     ...questions.map(({ id, lane, ticket }) => {
       const reasons = left.flatMap((q) => (q.subject === id && q.why !== undefined ? [q.why] : []));
       return ticketLine(id, lane, ticket) + (reasons.length > 0 ? UNATTENDED_OUT.reason(reasons.join("；")) : "");
@@ -407,11 +414,9 @@ function waitingLines(ctx: UnattendedContext, ledger: Ledger): string[] {
       .map((l) => UNATTENDED_OUT.waitsForCut(l.lane)),
     ...left.filter((q) => !questions.some((s) => s.id === q.subject))
       .map((q) => `${q.subject}：${q.question}${q.why === undefined ? "" : UNATTENDED_OUT.reason(q.why)}`),
-    ...stopped.filter(awaitsPerson).flatMap(({ id, ticket }) => {
-      const covered = coveredScenarios(ledger, id, ticket.checks.map((c) => c.id));
-      return ticket.checks.filter((c) => !covered.has(c.id)).map((c) => `${id} ${c.id}：${c.what}`);
-    }),
+    ...unchecked.flatMap(({ id, open }) => open.map((c) => `${id} ${c.id}：${c.what}`)),
   ];
+  return { lines, checks: unchecked.map(({ id, open }) => ({ ticket: id, scenarios: open.map((c) => c.id) })) };
 }
 
 function ticketLine(id: string, lane: DispatchableLane | undefined, ticket: Ticket | undefined): string {
@@ -443,7 +448,8 @@ function pendingItems(text: string): string[] {
 async function list(ctx: UnattendedContext): Promise<number> {
   const ledger = readLedger(ctx);
   const rulings = unanswered(ledger);
-  const waiting = waitingLines(ctx, ledger);
+  const numbers = rulings.map((r) => r.ruling as number);
+  const { lines: waiting, checks } = waitingLines(ctx, ledger);
   const pending = pendingItems(ledger.text);
   const stored = ledger.waiting.map((r) => oneLine(r.rows[0]));
   const hint = stored.length > 0 && !(await ctx.integratorOpen()) ? [noIntegratorLine(ctx)] : [];
@@ -457,9 +463,10 @@ async function list(ctx: UnattendedContext): Promise<number> {
     ...(stored.length > 0 ? [UNATTENDED_OUT.stored(stored.length), ...stored, ...hint] : []),
   ];
   const lines = body.length === 0 ? [UNATTENDED_OUT.empty(ctx.manifestKey)] : [UNATTENDED_OUT.title(ctx.manifestKey), ...body];
+  ctx.listed?.({ rulings: numbers, checks });
   for (const line of lines) ctx.out(line);
   fs.mkdirSync(ctx.mailboxDir, { recursive: true });
-  replaceFile(listedFile(ctx), `${JSON.stringify({ rulings: rulings.map((r) => r.ruling) })}\n`);
+  replaceFile(listedFile(ctx), `${JSON.stringify({ rulings: numbers })}\n`);
   return 0;
 }
 
