@@ -27,3 +27,5 @@
 {"ts":"2026-12-29T12:54:27.958Z","feature":"e735-e737-reply-tells-conductor","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"sonnet"}
 {"ts":"2026-12-29T12:55:32.373Z","feature":"e735-e737-reply-tells-conductor","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"sonnet"}
 {"ts":"2026-12-29T12:59:37.738Z","feature":"e735-e737-reply-tells-conductor","agent_id":"architect","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-29T13:00:41.947Z","feature":"e735-e737-reply-tells-conductor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-29T13:04:41.671Z","feature":"e735-e737-reply-tells-conductor","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
