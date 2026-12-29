@@ -132,7 +132,8 @@ Two things stay by hand:
 
 - **The answers that no choice covers.** Your program can hand on a choice of the human with `agc conductor reply`; what
   it cannot hand on is in [What stays at the machine](#what-stays-at-the-machine).
-- **The last conductor's window of a run**, which stays open when the run has ended. A person closes it.
+- **The last conductor's window of a run**, which stays open when the run has ended, also when a `reply` opened it. A
+  person closes it.
 
 ## Answering from your program
 
@@ -192,19 +193,48 @@ made this choice.
 
 | Result | Exit code | Lines |
 |---|---|---|
-| stored | 0 | on standard output `recorded as reply #<number>: <first row>`, and one line more when no integrator is open |
+| stored | 0 | on standard output `recorded as reply #<number>: <first row>`, and one line more when no integrator is open; after the last wave that line can come on standard error (see [After the last wave](#after-the-last-wave)) |
 | refused | 1 | on standard error `conductor: refused — <reason>`; nothing is stored |
 | wrong command line | 2 | one line on standard error: the usage, or what form a token, an id, a manifest or a label must have; nothing is read or stored |
 
 - **Read the exit code.** With exit code 0 the reply is stored, whatever else was printed. Standard error can then
   hold `conductor: integrator not mailed — <why>`: the integrator was not told, and finds the reply at its next look
-  for an answer. It can also hold `conductor: event not written — <why>`: the event file lacks the line of this reply.
-- **When no integrator is open**, the reply is stored all the same. A second line on standard output then begins `no
+  for an answer. It can also hold `conductor: event not written — <why>`: the event file lacks a line of this reply.
+  And it can hold `conductor: state not written — <why>`: agc could not note the end of its try to open a conductor. A
+  conductor that it opened has got its line; a later `reply` may open another one or, for five minutes, none.
+- **When no integrator is open**, the reply is stored all the same. After the last wave a conductor is told (see
+  [After the last wave](#after-the-last-wave)). In every other case a second line on standard output begins `no
   integrator is open` or `wave <n> is closed`. After the first, the reply waits until a person opens an integrator at
   the machine; the line holds the command. After the second, it waits until the next wave opens one.
 - **A `reply` that is refused writes no event line**: your program has its answer already.
 - **No line holds a path of the machine**, as with `start`. A wrong argument is not repeated.
-- **The command can take some seconds**, because it waits while another command holds the reply store.
+- **The command can take some seconds**, because it waits while another command holds the reply store. After the last
+  wave it can take some minutes, because it waits until the session of the conductor that it opens is up. The `recorded
+  as reply …` line comes at once. Do not stop the command before it ends: a `reply` that was cut off while it opened a
+  conductor keeps the next one from opening one for five minutes.
+
+### After the last wave
+
+When the last run has ended, with `all waves done` or with `no wave can open`, no integrator is open to take a reply. A
+`reply` for the manifest of that run then tells the run's conductor, or opens a fresh one, and the conductor opens an
+integrator. After the `recorded as reply …` line comes one of these:
+
+| Line | On | What happened | Event line |
+|---|---|---|---|
+| `told conductor — window <id>, replies of <manifest>` | standard output | the run's conductor window exists, and one line was typed into it | `conductor-told` |
+| `opened conductor — window <id>, for the replies of <manifest>` | standard output | no conductor's window was known, or the one that was known is gone; a fresh conductor's session was started with that line | `conductor-opened` |
+| `conductor not opened — <why>; open a conductor session by hand` | standard error | no conductor could be told or opened; a person opens one at the machine | `conductor-not-opened` |
+| `conductor being opened — it takes this reply too` | standard output | another `reply` is opening a conductor at this moment, and that conductor finds this reply too | none |
+
+- **The reply is stored in each of these cases**, and `reply` exits 0, whatever happens to the conductor.
+- **`told` and `opened` mean that the line was sent**, not that an integrator has opened. An `integrator-opened` line of
+  the event file shows that.
+- **agc does not know whether the session in a window still runs.** It types the line into a window that exists. When no
+  `integrator-opened` line follows, a person looks into that window.
+- **After a run that a person started in a window of their own**, agc may not know that window: it knows a conductor's
+  window only once it has opened one itself. Then a fresh conductor opens beside that window. So a run that is to be
+  answered from outside is best started with `start`.
+- **The typed line holds the path of the manifest** and nothing that came with the reply.
 
 ### The reasons for "refused"
 
@@ -329,7 +359,8 @@ repository.
 | `run-started` | `progress` | a run begins: `start` has passed, or, for a run that a person starts, the checks have passed and the first integrator's window is open | `record`; `target`, the branch the run merges into; after a `start` also `window`, the conductor's window, and `by`, the label, when one was given |
 | `integrator-opened` | `progress` | an integrator's session has started | `wave`, `window`, and `manifest` once the run has one |
 | `wave-closed` | `progress` | a wave is done and its integrator's window is closed | `wave`, `manifest`, `prs` (array of numbers: the wave's pull requests) |
-| `conductor-opened` | `progress` | a fresh conductor has taken over | `window` |
+| `conductor-opened` | `progress` | a fresh conductor has taken over, or a `reply` after the last wave has opened one | `window` |
+| `conductor-told` | `progress` | a `reply` after the last wave has typed its line into the window of the run's conductor | `window`, the conductor's window; `manifest` |
 | `run-ended` | `progress` when every wave is done, `human-only` when lanes still wait | the run ends | `manifest`; `waiting`, an array with one `{ "lane": string, "why": array of strings }` for each waiting lane, empty when every wave is done |
 | `question` | `timed-question` or `human-only` | `check` finds a question of the integrator that the file does not hold yet; `text` is the whole question | `mail` (number), `window`, `asked`, `manifest`, `ticket` or `topic`, and `deadline` on a `timed-question` |
 | `list` | `human-only`, or `progress` when nothing waits | the conductor has shown the human its list of rulings and open questions; `text` is the whole list | `manifest`; `rulings`, an array of numbers; `checks`, an array with one `{ "ticket": string, "scenarios": array of strings }` for each ticket with a check that waits |
@@ -337,7 +368,7 @@ repository.
 | `close-window-by-hand` | `human-only` | the earlier conductor's window is the human's to close | none |
 | `integrator-gone` | `problem` | `check` finds that the integrator's window no longer exists | `wave`, `window` |
 | `window-not-closed` | `problem` | a window that the script closes stays open | `window`; `of`, `"integrator"` or `"conductor"` |
-| `conductor-not-opened` | `problem` | the fresh conductor could not be started | none |
+| `conductor-not-opened` | `problem` | the fresh conductor could not be started, or a `reply` after the last wave could not tell or open one | none |
 | `pr-unverifiable` | `problem` | the state of a pull request cannot be read; the human has to confirm it | `pr` (number) |
 | `refused` | `problem` | a command of the conductor was refused; `text` holds every reason, one below the other | `command`: `state`, `open`, `close`, `wake`, `wave-done` or `check` |
 | `alive` | `alive` | every `check` that is not refused | `step`, the run's step as `conductor.mjs state` prints it; `wave`; `none` and 0 when no run is recorded |
