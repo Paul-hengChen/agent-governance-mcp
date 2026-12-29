@@ -1,8 +1,8 @@
 # Fan-out: E735、E736、E737（從聊天程式回答一次執行的問題）
-base: 37af436f    integration branch: integ/e735-e737
+base: 67489c23    integration branch: integ/e735-e737
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：已核准，待派工。第 1 波（E735、E736、E737，一條 lane 依序做）；沒有後續波次。**
+**狀態：第 1 波（E735、E736、E737，一條 lane 依序做）派工中；沒有後續波次。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-29-answers-in-the-chat-program.md」，2026-12-29）。票面以 `docs/tickets/E735.md`、`E736.md`、`E737.md` 與該討論紀錄的 B1、Q1–Q8、*Settled while cutting* 1–27 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -73,3 +73,8 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-29 | 人類 | 核准票檔 E735、E736、E737、波次表（第 1 波三張，一條 lane 依序做）、裁決 Q1–Q8 與 *Settled while cutting* 的 27 點 | `docs/discussions/2026-12-29-answers-in-the-chat-program.md`（`## Approval`，spec-workshop 核准），commit `97d1388f` |
 | 2026-12-29 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（3 張票），核准的 2 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單，`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e734.md` | 本整合者 session |
+| 2026-12-29 | 整合者 | 派工第 1 波：清單經 PR #552 合進 `main`（merge `67489c23`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，信箱建好、監看 baseline 0）；用 `lane-launch.mjs` 啟動，一條 lane，三張票一張一個 session | 本整合者 session |
+| 2026-12-29 | 整合者 | cut 預審：E735（T-E735-01..07，S1–S7，lane 尚未 commit）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；走 architect | e735 to-integrator#1、#2（架構沒有 Open Questions，`close`） |
+| 2026-12-29 | 整合者 | cut 預審：E736（T-E736-01..12，S1–S21，lane 尚未 commit）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；走 architect；E735 已 `done`（lane commit `42ee747c`），整條 lane 做完再驗 | e735 to-integrator#3、#4、#5（架構沒有 Open Questions，`close`；請 lane 為「信寄不出去」追加一個情境） |
+| 2026-12-29 | 整合者 | cut 預審：E737（T-E737-01..07，S1–S8，lane commit `c0bf9420`）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；走 architect；E736 已 `done`（lane commit `1eb1756d`，第 1 輪通過，追加 S22：通知整合者的信寄不出去時回覆照存、exit 0） | e735 to-integrator#6、#7、#8（架構沒有 Open Questions，追加 S9、S10，`close`） |
+| 2026-12-29 | 整合者 | lane 驗證：e735 @ `bd5e8008`，CI run 52531724218 綠，`fanout check` 79 檔 0 out of bounds，26 個 task 的 PASS 證據相符（三張票都在第 1 輪通過，全套依序 5565、5582、5589 全過），票檔只動 lane 可以改的部分、追加情境 E735 S8、S9，E736 S22，E737 S9、S10；十一個指令情境 exit 0，沒有新發現；一則 recommended、四則 optional 意見不開票，列在接手步驟 | e735 to-integrator#9 |
