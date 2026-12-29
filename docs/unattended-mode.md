@@ -653,6 +653,22 @@ the command only on the human's word.
 In the first wave no manifest is recorded yet: `list` and `answer` get `--manifest <manifest>`, with the path that the
 integrator's mail names.
 
+### When the script tells you of replies
+
+After the last wave no session waits for a reply that a program outside agc passes on. So when `conductor.mjs reply` has
+stored one then, the script types this line into your window, or starts a fresh conductor session with it as its first
+message:
+
+`接手調節 <manifest>，有回覆待處理`
+
+On this line run `conductor.mjs state` and `conductor.mjs list`, as a session that starts does.
+
+- When `list` prints the command that opens an integrator, run that command at once and arm the mailbox watch again. Do
+  not wait for more answers: nobody is at your window.
+- When `list` prints no such command, an integrator is open or no reply is left to move. Do nothing more.
+
+The line carries no answer: the reply is in the store already. Store no reply because of the line.
+
 ### When you still wait for the human
 
 When the integrator's window is gone or does not close, or the state of a pull request cannot be read, notify the human
@@ -673,4 +689,5 @@ An amendment counts as an answer when it settles a ticket's question in the tick
 what a ticket of a started lane asks, or gives any ticket up. The next take-over check then shows the target branch as
 behind, a `DIFF` that stops it until it is answered like any question.
 
-After the last wave nobody looks at the target branch any more. An answer goes into the conductor's window then.
+After the last wave nobody looks at the target branch any more. An answer goes into the conductor's window then, or
+through a program outside agc that calls `conductor.mjs reply`.
