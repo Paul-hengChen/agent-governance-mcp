@@ -29,6 +29,7 @@ export type ConductorEvent =
   | { type: "integrator-opened"; kind: "progress"; text: string; wave: number; window: string; manifest?: string }
   | { type: "wave-closed"; kind: "progress"; text: string; wave: number; manifest: string; prs: number[] }
   | { type: "conductor-opened"; kind: "progress"; text: string; window: string }
+  | { type: "conductor-told"; kind: "progress"; text: string; window: string; manifest: string }
   | { type: "run-ended"; kind: "progress" | "human-only"; text: string; manifest: string; waiting: { lane: string; why: string[] }[] }
   | ({ type: "question"; kind: "timed-question" | "human-only"; text: string; mail: number; window: string; asked?: string; deadline?: string } & QuestionSubject)
   | ({ type: "list"; kind: "human-only" | "progress"; text: string; manifest: string } & ListWaiting)

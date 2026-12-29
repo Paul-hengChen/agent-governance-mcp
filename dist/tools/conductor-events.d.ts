@@ -66,6 +66,12 @@ export type ConductorEvent = RunStarted | {
     text: string;
     window: string;
 } | {
+    type: "conductor-told";
+    kind: "progress";
+    text: string;
+    window: string;
+    manifest: string;
+} | {
     type: "run-ended";
     kind: "progress" | "human-only";
     text: string;
