@@ -1,0 +1,14 @@
+# at step done reply still prints the line of answer; no line is typed into the conductor's window
+test/e737-reply-tells-conductor.test.mjs | S1: after the last wave a stored reply types one fixed line into the run's conductor window, with nothing of the reply in it
+# at step done reply still prints the line of answer; no conductor is started
+test/e737-reply-tells-conductor.test.mjs | S2: with no conductor window that exists, a stored reply starts one conductor with the fixed line and records its window
+# only its last case is red: the recorded run's manifest at step done, where nobody is told yet; every case where nobody may be told passes already
+test/e737-reply-tells-conductor.test.mjs | S3: reply tells a conductor only for the recorded run's manifest at step done, and answer never does
+# at step done reply still prints the line of answer and tries to tell nobody, so no failure is reported
+test/e737-reply-tells-conductor.test.mjs | S4: when no conductor can be told the reply stays stored, reply exits 0, and one problem line says that a person has to open a conductor
+# reply starts no conductor, so it ends before a session is started
+test/e737-reply-tells-conductor.test.mjs | S5: while one reply starts a conductor a second reply starts none, and a start that was stopped half-way stops counting after five minutes
+# reply writes no note and no state file yet, so no failure is reported
+test/e737-reply-tells-conductor.test.mjs | S9: when the note or the state file cannot be written the reply stays stored with exit 0, and one line without a path of the machine says why
+# reply starts no conductor, so it ends before a session is started
+test/e737-reply-tells-conductor.test.mjs | S10: a reply whose start outlived its note removes only its own note, never that of the reply that took over

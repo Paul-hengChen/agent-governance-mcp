@@ -12,6 +12,39 @@ export type RunStarted = {
     record: string;
     target: string;
 } & Partial<RunStart>;
+export interface QuestionSubject {
+    manifest?: string;
+    ticket?: string;
+    topic?: string;
+}
+export interface MailedQuestion extends QuestionSubject {
+    mail: number;
+    text: string;
+    asked?: string;
+    deadline?: string;
+}
+export type ReplyAnswer = {
+    answer: "pick";
+    mail: number;
+    token: string;
+} | {
+    answer: "recommended";
+    mail: number;
+} | {
+    answer: "ratify" | "overturn";
+    rulings: number[];
+} | {
+    answer: "accept";
+    ticket: string;
+    scenarios?: string[];
+};
+export interface ListWaiting {
+    rulings: number[];
+    checks: {
+        ticket: string;
+        scenarios: string[];
+    }[];
+}
 export type RefusedCommand = "state" | "open" | "close" | "wake" | "wave-done" | "check";
 export type ConductorEvent = RunStarted | {
     type: "integrator-opened";
@@ -33,6 +66,12 @@ export type ConductorEvent = RunStarted | {
     text: string;
     window: string;
 } | {
+    type: "conductor-told";
+    kind: "progress";
+    text: string;
+    window: string;
+    manifest: string;
+} | {
     type: "run-ended";
     kind: "progress" | "human-only";
     text: string;
@@ -41,19 +80,27 @@ export type ConductorEvent = RunStarted | {
         lane: string;
         why: string[];
     }[];
-} | {
+} | ({
     type: "question";
     kind: "timed-question" | "human-only";
     text: string;
     mail: number;
     window: string;
+    asked?: string;
     deadline?: string;
-} | {
+} & QuestionSubject) | ({
     type: "list";
     kind: "human-only" | "progress";
     text: string;
     manifest: string;
-} | {
+} & ListWaiting) | ({
+    type: "reply";
+    kind: "progress";
+    text: string;
+    reply: number;
+    manifest: string;
+    by?: string;
+} & ReplyAnswer) | {
     type: "close-window-by-hand";
     kind: "human-only";
     text: string;
@@ -103,5 +150,6 @@ export declare const EVENTS_OUT: {
 export declare const formatUtcSecond: (d: Date) => string;
 export declare function runStartedEvent(record: string, target: string, start?: RunStart): RunStarted;
 export declare function pathMarker(primary: string): (text: string) => string;
+export declare function readQuestion(gitCommonDir: string, mail: number): MailedQuestion | undefined;
 export declare function openConductorEvents(ctx: ConductorContext, deps: Pick<ConductorDeps, "now" | "err">): ConductorEventLog | undefined;
 //# sourceMappingURL=conductor-events.d.ts.map

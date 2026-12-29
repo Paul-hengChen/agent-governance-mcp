@@ -58,9 +58,10 @@ How the file is read:
 | `launchOptions` | object | the lane launcher, the conductor |
 | `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
 | `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop, the coordinator |
-| `prAutoMerge` | boolean | the integrator, spec-workshop, the coordinator, the conductor (`open`) |
+| `prAutoMerge` | boolean | the integrator, spec-workshop, the coordinator, the conductor (`open`, `reply`) |
 | `unattendedAfterMinutes` | positive integer | the lane launcher, the conductor, the integrator |
 | `conductorEvents` | boolean | the conductor |
+| `conductorAnswers` | boolean | the conductor |
 | `architectureMap` | string (path) | the `spec-workshop`, `ticket-reviewer` and `pm` prompts and `tw_switch_role` for `pm`, `spec-workshop` and `ticket-reviewer` |
 | `roleGuides` | object (role name to path) | the `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` prompts and `tw_switch_role` for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` |
 
@@ -394,7 +395,7 @@ Semantics:
 - **Every window refuses the git operations that no role may run**: `git reset`, `git clean`, `git rebase`, `git stash drop`, `git stash clear`, `git commit --amend`, a forced push, `git checkout -- <file>` and `git checkout --force`. A lane's window and a conductor's window also refuse `git push`, `gh pr create`, `gh pr merge`, `az repos pr create` and `az repos pr update`; the integrator's window does not, because the integrator pushes and opens the wave's pull request. The launcher and the conductor hand these rules over as Claude Code's setting `permissions.deny`. They hold in the window's subagents too, a refused command does not end the session, and no key switches them off.
 - **Limits of these rules.** A rule matches one spelling of a command: `git reset` is refused, `git -C . reset` is not. A commit whose message holds ` --amend` is refused although it amends nothing. Claude Code's documentation says that such rules are no security boundary: they stand behind the role's instructions and do not replace them.
 - **What can still wait.** Claude Code can still ask three things when a session starts: whether you trust a new folder, whether you approve the project's MCP servers and, until you have accepted it once, its warning about bypass permission mode. A window waits there until you answer; after two minutes the launcher or the conductor reports that the session did not start.
-- **A window that you open yourself**, the first conductor included, gets neither the setting nor the rules above. A first conductor that `start` opens gets both, like every window that the conductor's script opens (see [The conductor](#the-conductor--what-it-reads)). To start your own window in the same mode with the setting, run this in the primary checkout, then invoke the `conductor` prompt. The first time, Claude Code shows its bypass warning here; accept it, and the later windows open without it:
+- **A window that you open yourself**, the first conductor included, gets neither the setting nor the rules above. A first conductor that `start` opens and a conductor that `reply` opens get both, like every window that the conductor's script opens (see [The conductor](#the-conductor--what-it-reads)). To start your own window in the same mode with the setting, run this in the primary checkout, then invoke the `conductor` prompt. The first time, Claude Code shows its bypass warning here; accept it, and the later windows open without it:
 
   ```bash
   claude --permission-mode bypassPermissions --settings '{"permissions":{"denyInsteadOfPrompting":true}}'
@@ -437,7 +438,7 @@ Semantics:
 - **A value that cannot be used is left out and named on standard error**, by its place in the file: `launchOptions` when the key is not an object, `launchOptions.<kind>` when a kind is not an object, `launchOptions.<kind>.<field>` when `model` or `effort` is not a string or is empty or only whitespace, `launchOptions.<kind>.settings` when `settings` is not an object, `launchOptions.<kind>.settings.<key>` when a key is not one of the four or its value is not `true` or `false`. A key that holds anything but letters, digits, `_` and `-`, or more than 64 characters, is named `a key of launchOptions.<kind>.settings`. Every other value still counts and the window opens. A kind or a field that this key does not define is ignored without a line.
 - **agc does not check that a model or an effort exists.** With an unknown model Claude Code starts and its first request fails; it ignores an unknown effort with a warning.
 - **Who reads it.** The lane launcher, once when it starts, from the primary checkout's `.current/.config.json`. The conductor, each time it opens a window, from the primary checkout under `"artifacts": "local"` and from `origin/<target>` otherwise, so without `"artifacts": "local"` a change counts for the conductor only once it is on the target branch.
-- **A window that you open yourself**, the first conductor included, does not read the key; a first conductor that `conductor.mjs start` opens does. For your own window, type `--model` and `--effort` yourself, and put the settings keys into the `--settings` you type. It does not get the rules for git operations either (see [`laneLaunchLimit`](#lanelaunchlimit--lane-launcher-parallel-limit-optional)).
+- **A window that you open yourself**, the first conductor included, does not read the key; a first conductor that `conductor.mjs start` opens and a conductor that `conductor.mjs reply` opens do. For your own window, type `--model` and `--effort` yourself, and put the settings keys into the `--settings` you type. It does not get the rules for git operations either (see [`laneLaunchLimit`](#lanelaunchlimit--lane-launcher-parallel-limit-optional)).
 - **Not for subagents.** The model of a subagent comes from its role's dispatch pin or its own definition, not from this key.
 
 ### `waveDoneAt` — when a wave counts as done (optional)
@@ -520,7 +521,7 @@ Semantics:
 - **Optional.** A JSON boolean, `true` or `false`. Any other value (the string `"false"` included) is dropped silently and reads as no key; it is never an error.
 - **Acts only under `waveDoneAt` `"merged"`.** Under `"pr-open"` the integrator arms nothing, whatever the key says. spec-workshop does not read `waveDoneAt`.
 - **Recording it.** `agc init --pr-auto-merge=true|false` writes the key (overwriting an earlier value) and prints `agc init — prAutoMerge <value> recorded`. Any other value exits 2 and writes nothing. Running `agc init` again without the flag keeps the key as it is and prints nothing about it.
-- **Who reads it.** The integrator, spec-workshop and the coordinator, from the primary checkout's `.current/.config.json`. The coordinator treats the key as spec-workshop does, on the pull request of its `docs/*` bookkeeping branch: it arms auto-merge unless the key is `false`. `conductor.mjs open` reads it too, only to warn you when `unattendedAfterMinutes` is set and merges wait for a person.
+- **Who reads it.** The integrator, spec-workshop and the coordinator, from the primary checkout's `.current/.config.json`. The coordinator treats the key as spec-workshop does, on the pull request of its `docs/*` bookkeeping branch: it arms auto-merge unless the key is `false`. `conductor.mjs open` reads it too, only to warn you when `unattendedAfterMinutes` is set and merges wait for a person. `conductor.mjs reply` is refused unless the key is `true` ([`conductorAnswers`](#conductoranswers--answers-from-a-program-outside-agc-optional)).
 
 ### `unattendedAfterMinutes` — how long a question waits for you in a fan-out (optional)
 
@@ -568,6 +569,34 @@ Semantics:
 - **A line that cannot be written stops nothing.** The command prints `conductor: event not written — <why>` on standard error, and does and prints everything else as it does without the key.
 - **Who reads it.** Only the conductor's script, at each command, from the primary checkout's `.current/.config.json`, also when `artifacts` is not `"local"`.
 - **The format** of the file, when each line is written and how a program reads it are in [docs/bridge-contract.md](bridge-contract.md).
+
+### `conductorAnswers` — answers from a program outside agc (optional)
+
+Lets a program outside agc, for example one that is connected to a chat program, pass on the choice you made there. The program calls `agc conductor reply`, and agc stores the choice as your answer.
+
+```json
+{
+  "unattendedAfterMinutes": 30,
+  "prAutoMerge": true,
+  "conductorEvents": true,
+  "conductorAnswers": true
+}
+```
+
+| Value | `agc conductor reply` |
+|---|---|
+| `true` | stores the choice, when unattended mode and `conductorEvents` are on too |
+| absent, or any other value | is refused and stores nothing |
+
+Semantics:
+
+- **Optional.** Only `true` switches it on. Any other value (`false`, `1`, the string `"true"`) leaves it off; it is never an error. `agc init` never writes the key.
+- **What it needs.** The command also needs unattended mode, that is `unattendedAfterMinutes` set, `prAutoMerge` `true` and `waveDoneAt` `merged` (the default), and `conductorEvents` `true`. When one of them is missing, the command is refused and says which.
+- **What it takes.** A choice, never words of your own: an option of a question, the option that a question recommends, the ratification of an agent's rulings, the overturn of one, or that a check by a person passed. An answer in your own words is given at the machine.
+- **Who may answer.** agc checks nobody. The program decides who may answer, and a reply by this command counts as your own answer.
+- **It is no security boundary.** The key holds back a program that keeps to the contract. Any program on the machine can call `conductor.mjs answer`, which does not look at the key.
+- **Who reads it.** Only the conductor's script, at `reply`, from the primary checkout's `.current/.config.json`, also when the command runs in a lane's worktree.
+- **The command**, its results and its reasons are in [docs/bridge-contract.md](bridge-contract.md#answering-from-your-program).
 
 ### `architectureMap` — architecture map index for spec-workshop, ticket-reviewer and pm (optional)
 
@@ -625,7 +654,7 @@ Semantics:
 
 ### The conductor — what it reads
 
-The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` and [`launchOptions`](#launchoptions--model-effort-and-settings-per-kind-of-window-optional) (with the same resolvers as the lane launcher) and `prHost` from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise, also when `artifacts` is not set (`<target>` is the run's target branch). So without `"artifacts": "local"`, a change to one of these keys counts only once it is on the target branch. Before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and so does `check` when `conductorEvents` is on; `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). Every command reads [`conductorEvents`](#conductorevents--the-conductors-event-file-optional), from the primary checkout too. It finds the ticket files through [`ticketDir`](#ticketdir--ticket-file-directory-optional). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. With `conductorEvents` `true` it also writes the event file `agc-conductor-events.jsonl` there, and `start` leaves its note `agc-conductor-start.json` there until the run opens.
+The conductor (the `conductor` MCP prompt and `scripts/conductor.mjs`) reads `waveDoneAt` and [`launchOptions`](#launchoptions--model-effort-and-settings-per-kind-of-window-optional) (with the same resolvers as the lane launcher) and `prHost` from `.current/.config.json` in the primary checkout under `"artifacts": "local"` and on `origin/<target>` otherwise, also when `artifacts` is not set (`<target>` is the run's target branch). So without `"artifacts": "local"`, a change to one of these keys counts only once it is on the target branch. Before it closes an integrator, the wave's pull request must have merged (`"merged"`, the default) or be open or merged (`"pr-open"`). It reads the pull request with `gh` or `az`, by `prHost` (see that key), and hands a state it cannot read to the human. Its commands `state` and `open` also read `unattendedAfterMinutes`, and so does `check` when `conductorEvents` is on; `open` reads `prAutoMerge` and `waveDoneAt` beside it, always from the primary checkout (see that key). Every command reads [`conductorEvents`](#conductorevents--the-conductors-event-file-optional), from the primary checkout too. It finds the ticket files through [`ticketDir`](#ticketdir--ticket-file-directory-optional). It keeps its own state in `agc-conductor.json` and its mailbox in the folder `agc-conductor/`, both in the directory `git rev-parse --git-common-dir` prints, so neither is ever tracked. With `conductorEvents` `true` it also writes the event file `agc-conductor-events.jsonl` there, and `start` leaves its note `agc-conductor-start.json` there until the run opens. `reply` leaves its note `agc-conductor-replies.json` there while it opens a conductor.
 
 To start a run, invoke the `conductor` prompt in the primary checkout, then send the path of your approved discussion record (the file spec-workshop wrote under `docs/discussions/`) as the next message. To ask what still stops a run before you start it, run `node <agc>/scripts/conductor.mjs precheck --record <record> [--target <branch>]` in the primary checkout, where `<agc>` is the folder agc is installed in. It runs the checks of `open --record` and looks where the record is: the version in your checkout must be the one on the target branch (`origin/<target>`), or, under `"knowledge": "local"`, the record must be in the primary checkout. It goes through every check and prints one `not ready — <reason>` line for each condition that is not met. It opens no window, starts no session and writes neither `agc-conductor.json` nor the mailbox; it only runs the `git fetch` that `open` also runs. It exits 0 when all conditions are met and exits 1 otherwise; wrong arguments, or a record that cannot be read, print the usage and exit 2.
 

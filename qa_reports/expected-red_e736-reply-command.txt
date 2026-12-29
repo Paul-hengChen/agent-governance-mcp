@@ -1,0 +1,25 @@
+# the script has no command reply yet: it prints the usage line and exits 2
+test/e736-reply.test.mjs | S1: reply stores the option picked for a mailed question as the human's ruling on its ticket, with the question in front, and tells the open integrator
+test/e736-reply.test.mjs | S2: reply stores the recommended option of a question about a topic, in the manifest of the recorded run when the question names none
+test/e736-reply.test.mjs | S3: take-answers marks a reply from outside in the cell 出處, moves it once, and writes the label nowhere
+test/e736-reply.test.mjs | S5: reply ratifies exactly the rulings it names, whatever the last list showed, and stores nothing when one of them cannot be ratified
+test/e736-reply.test.mjs | S6: reply overturns one ruling with its decision and its 改回 part as the text, and refuses a ruling that has no such part or has an answer
+test/e736-reply.test.mjs | S7: reply stores that a person's check of a ticket or of named scenarios passed, only for checks that the list still shows as waiting
+test/e736-reply.test.mjs | S8: reply works only where unattended mode, conductorAnswers and conductorEvents are on, and says which of them is missing
+test/e736-reply.test.mjs | S9: reply refuses a mail that is no question of this run or whose line lacks what a reply needs, with one reason and exit 1
+test/e736-reply.test.mjs | S10: a mail takes one reply from outside, also when two arrive at the same moment
+test/e736-reply.test.mjs | S11: reply refuses a timed question after its deadline and takes a question without a deadline however old it is
+test/e736-reply.test.mjs | S12: reply refuses a choice for a question whose ticket or topic got a reply after the mail, as far as the store and the dates of the table can tell
+test/e736-reply.test.mjs | S13: reply answers a wrong command line with the usage line or one sentence and exit 2, before it reads anything
+test/e736-reply.test.mjs | S14: no line that reply prints holds the path of the primary checkout or of the home directory
+test/e736-reply.test.mjs | S20: reply takes the manifest from the question's line or from --manifest, else from the recorded run, and refuses with exit 1 when there is none or it cannot be read
+test/e736-reply.test.mjs | S21: with no integrator open, reply stores the reply and prints the line that answer prints there
+test/e736-reply.test.mjs | S22: a reply stays stored with exit 0 when the mail to the open integrator cannot be written, and one line without a path of the machine says why
+test/e736-reply-events.test.mjs | S4: every reply stored from outside is one reply line that says what was answered and by which label, and nothing else writes such a line
+# the usage line of the script does not name reply yet, the copy in test/fixtures/e466/harness.mjs does
+test/e466-window-state.test.mjs | S3: open --manifest <m> --wave 2 opens one window, sends the integrator prompt line then 接手 <manifest>，開始第 2 波次 with the launcher's send method and records the window id; close sends /exit to that window only
+test/e488-conductor-target.test.mjs | E488 S3: open --record <record> --target nope on a remote without nope is refused with git fetch origin nope failed, opens no window, writes no state and exits 1; bad --target argv is a usage error
+test/e490-wave-done-host.test.mjs | E490 S3: wave-done --pr-confirmed takes the pull-request fact as met and still checks the handoff fact; without it an unverifiable state and a failing handoff reply naming only the handoff fact
+test/e699-answer.test.mjs | E699-S8: answer stores each kind of reply word for word, tells the open integrator without carrying the reply, and refuses what it cannot record
+test/e704-conductor-precheck.test.mjs | S5: a record that stays in the primary checkout is not looked for on the target branch, and wrong arguments print the usage that names precheck and exit 2
+test/e726-conductor-start.test.mjs | S9: start takes only a path of letters, digits, dot, underscore, hyphen and slash and a label of that kind, and answers anything else with one line and exit 2 before it does anything

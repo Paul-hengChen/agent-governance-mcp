@@ -31,8 +31,9 @@ const waveClosed = (wave, manifest, prs) =>
 const conductorOpened = (window) => ({ type: "conductor-opened", kind: "progress", text: HANDOVER.opened(window), window });
 const closeByHand = { type: "close-window-by-hand", kind: "human-only", text: HANDOVER.reminder };
 const alive = (step, wave) => ({ type: "alive", kind: "alive", text: `conductor alive — step ${step}, wave ${wave}`, step, wave });
-const question = (mail, window, text, deadline) =>
-  ({ type: "question", kind: deadline === undefined ? "human-only" : "timed-question", text, mail, window, ...(deadline === undefined ? {} : { deadline }) });
+const MAIL_TIME = "2026-11-28T10:20:00Z";
+const question = (mail, window, text, { asked = MAIL_TIME, deadline } = {}) =>
+  ({ type: "question", kind: deadline === undefined ? "human-only" : "timed-question", text, mail, window, asked, ...(deadline === undefined ? {} : { deadline }) });
 const refused = (command, lines) => ({ type: "refused", kind: "problem", text: lines.join("\n"), command });
 const integratorGone = (wave, what, window) => ({ type: "integrator-gone", kind: "problem", text: OUT.gone(wave, what, window), wave, window });
 const waitingLine = (window, mail, text) => `integrator waiting for an answer — window ${window}, to-lane#${mail}: ${text}`;
@@ -97,7 +98,7 @@ function setStuck(driver, window, stuck) {
   Object.assign(driver.win(window), stuck ? { onExit: "stay", stuck: true } : { onExit: "vanish", stuck: false });
 }
 
-function sendMail(env, { seq, re = "question", time = "2026-11-28T10:20:00Z", body }) {
+function sendMail(env, { seq, re = "question", time = MAIL_TIME, body }) {
   const headers = [...(seq === undefined ? [] : [`seq: ${seq}`]), "from: integrator", "type: question", `re: ${re}`, `time: ${time}`, "hop: —"];
   const before = fs.existsSync(env.toLane) ? fs.readFileSync(env.toLane, "utf8") : "";
   fs.mkdirSync(path.dirname(env.toLane), { recursive: true });
@@ -219,18 +220,18 @@ test("S4: a mail whose subject holds timed is a question with a deadline of its 
 
   const timed = await questionsOf({ conductorEvents: true, unattendedAfterMinutes: 30 });
   assert.deepEqual(timed.questions, [
-    question(1, timed.window, "Which port?", "2026-12-27T14:30:00Z"),
-    question(2, timed.window, "Approve the manifest?"),
-    question(3, timed.window, "Which colour?"),
-    { ...question(4, timed.window, "Which name?"), kind: "timed-question" },
+    question(1, timed.window, "Which port?", { asked: time, deadline: "2026-12-27T14:30:00Z" }),
+    question(2, timed.window, "Approve the manifest?", { asked: time }),
+    question(3, timed.window, "Which colour?", { asked: time }),
+    { type: "question", kind: "timed-question", text: "Which name?", mail: 4, window: timed.window },
   ], "only the word timed gives a time limit, and a mail without a readable time has a limit but no deadline");
 
   const unset = await questionsOf({ conductorEvents: true });
   assert.deepEqual(unset.questions, [
-    question(1, unset.window, "Which port?"),
-    question(2, unset.window, "Approve the manifest?"),
-    question(3, unset.window, "Which colour?"),
-    question(4, unset.window, "Which name?"),
+    question(1, unset.window, "Which port?", { asked: time }),
+    question(2, unset.window, "Approve the manifest?", { asked: time }),
+    question(3, unset.window, "Which colour?", { asked: time }),
+    { type: "question", kind: "human-only", text: "Which name?", mail: 4, window: unset.window },
   ], "without unattendedAfterMinutes no question has a time limit, because nobody decides in the human's place");
 });
 
@@ -400,7 +401,7 @@ test("S8: the whole list that the script printed is one line, the human's when s
   assert.ok(listed.out.length > 2 && listed.out[0] === LIST.title(env.manifestKey), `a list of several lines\n${dump(listed)}`);
   const lines = [
     integratorOpened(1, window, env.manifestKey),
-    { type: "list", kind: "human-only", text: listed.out.join("\n"), manifest: env.manifestKey },
+    { type: "list", kind: "human-only", text: listed.out.join("\n"), manifest: env.manifestKey, rulings: [1], checks: [] },
   ];
   assertEvents(env, lines, "every line that list printed, in one event");
 
@@ -411,7 +412,7 @@ test("S8: the whole list that the script printed is one line, the human's when s
   const quiet = makeEnv({ config });
   const nothing = await runs(C, quiet, ["list", "--manifest", quiet.manifestKey]);
   assert.deepEqual(nothing.out, [LIST.empty(quiet.manifestKey)], dump(nothing));
-  assertEvents(quiet, [{ type: "list", kind: "progress", text: LIST.empty(quiet.manifestKey), manifest: quiet.manifestKey }], "a list in which nothing waits asks nothing of the human");
+  assertEvents(quiet, [{ type: "list", kind: "progress", text: LIST.empty(quiet.manifestKey), manifest: quiet.manifestKey, rulings: [], checks: [] }], "a list in which nothing waits asks nothing of the human");
 });
 
 test("S9: every text has the primary checkout's path as <primary> and the home directory as ~", async () => {

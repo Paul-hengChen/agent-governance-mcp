@@ -452,7 +452,7 @@ tools/window-tmux.ts      window driver on tmux: one session for each window, on
 tools/conductor.ts        conductor window script core (scripts/conductor.mjs)
 tools/conductor-events.ts the conductor's event file: one line for each notice (config key conductorEvents)
 tools/unattended.ts       unattended mode: the human's list, the ruling count, the stored replies
-                          (list, cap, answer and take-answers of scripts/conductor.mjs)
+                          (list, cap, answer, reply and take-answers of scripts/conductor.mjs)
 tools/fanout-*.ts         fan-out manifest parse / render / ownership + cut checks
                           and the wave handoff section (scripts/fanout.mjs)
 tools/feature-rollup.ts   feature-level cost roll-up across lane worktrees (reporting only)

@@ -28,6 +28,7 @@ export interface WorkspaceConfig {
     prHost?: PrHostSetting;
     prAutoMerge?: boolean;
     conductorEvents?: boolean;
+    conductorAnswers?: boolean;
     architectureMap?: string;
     roleGuides?: Record<string, string>;
 }
