@@ -201,8 +201,8 @@ path of the manifest. Then start a background timer of `unattendedAfterMinutes` 
 and both mailboxes.
 
 The human's answer counts at any time until the manifest holds the row of the ruling. After that it is an overturn. It
-comes in one of three ways: in the conductor's window, in the integrator's window, or as a pull request to `<target>`
-that settles the question in the ticket file.
+comes in one of four ways: in the conductor's window, in the integrator's window, as a pull request to `<target>` that
+settles the question in the ticket file, or through a program outside agc that calls `conductor.mjs reply`.
 
 The subject of the mail of a question (`--re "<subject>"`) begins with `question timed` when you start a timer for it and
 with `question` when you start none. Timed or not, it then goes on with two words:
@@ -509,6 +509,12 @@ manifest carries it out. For a lane whose `approval` cell is `human`, a reply th
 order to clear that cell. Do so, commit the manifest and run the launcher again yourself, once no run is active: the
 conductor does not open an earlier `波次` again for a lane without `相依`.
 
+**A row whose `出處` ends `，外部程式`** was passed on by a program outside agc and counts as the human's own answer. A `裁決`
+that answers a question this way holds the question in 「」 in front of the choice. `選 <token>` is the option that the
+question labels with that token, and `照整合者的建議` is the option that the question recommends. Carry the row out as the
+`裁決 <ticket>` or `裁決 <topic>` that it is. When the question offers no such option, or recommends none, the row decides
+nothing: ask the question again as *Asking and waiting* says, with the reply beside it.
+
 **`裁決 沒說回答哪一題`** starts nothing by itself. Ask each open question that the reply can mean again, as *Asking and waiting*
 says, with the reply beside it. When none is open, what the reply means is a question that stays with the human, on the
 topic `reply #<number>`. Nothing more is needed for the reply itself once a later reply names its number, or once the
@@ -593,6 +599,9 @@ Turn each reply the human gives in your window into an `answer` call, and never 
 Before you store a reply on a ticket, run `conductor.mjs list --ticket <id>`: it shows the question that is open there
 and every earlier ruling and answer.
 
+`conductor.mjs reply` is the command of a program outside agc, which passes on a choice that the human made there
+(`docs/bridge-contract.md`). The conductor never runs `reply`.
+
 | the human | command |
 |---|---|
 | ratifies all that the last list showed | `answer --ratify`, which takes no text |
@@ -651,8 +660,8 @@ and wait, as the SOP says. Open no integrator by yourself and ask no agent.
 
 ### Where the commands read
 
-`list`, `cap`, `answer` and `take-answers`, and for the config `state` and `open`, read the primary checkout. This is an
-exception to *Where it reads* in the conductor SOP.
+`list`, `cap`, `answer`, `reply` and `take-answers`, and for the config `state` and `open`, read the primary checkout.
+This is an exception to *Where it reads* in the conductor SOP.
 
 ## What the human should know
 
