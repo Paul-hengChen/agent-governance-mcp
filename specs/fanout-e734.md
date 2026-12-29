@@ -1,8 +1,8 @@
 # Fan-out: E734（核准 cut 之前的兩個檢查）
-base: cb4eabcb    integration branch: integ/e734
+base: 5e3339a8    integration branch: integ/e734
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：已核准，待派工。第 1 波（E734）。**
+**狀態：第 1 波（E734）進行中，2026-12-29 派工。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-28-checks-before-the-approval-of-a-cut.md」，2026-12-29）。票面以 `docs/tickets/E734.md` 與該討論紀錄的 Q1–Q3、*Settled while cutting* 1–12 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -69,3 +69,6 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-29 | 人類 | 核准票檔 E734、波次表（第 1 波一張，沒有相依）、裁決 Q1–Q3 與 *Settled while cutting* 的 12 點 | `docs/discussions/2026-12-28-checks-before-the-approval-of-a-cut.md`（`## Approval`，spec-workshop 核准），commit `5b271212` |
 | 2026-12-29 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單，`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e731-e733.md` | 本整合者 session |
+| 2026-12-29 | 整合者 | 派工第 1 波：清單經 PR #547 合進 `main`（merge `5e3339a8`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，信箱建好、監看 baseline 0）；用 `lane-launch.mjs` 啟動，一條 lane | 本整合者 session |
+| 2026-12-29 | 整合者 | cut 預審：e734（T-E734-01..05，S1–S10，lane commit `b3beff9a`）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；略過 architect | e734 to-integrator#1 |
+| 2026-12-29 | 整合者 | lane 驗證：e734 @ `245268a9`，CI run 52456183981 綠，`fanout check` 25 檔 0 out of bounds，T-E734-01..05 的 PASS 證據相符（第 1 輪就通過，全套 5559/5559），票檔只動狀態與 Verification 行、沒有追加情境，S6、S7、S9、S10 的指令 exit 0，沒有新發現；`--cites` 檢查 exit 1 只因為票的文字多一處對 `content/skill-spec-workshop.md` 的引用（26 → 27），引用的行號正確，CI 不跑它；一則 recommended、一則 optional 意見不開票，列在接手步驟 | e734 to-integrator#2 |
