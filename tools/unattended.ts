@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { withFileLock } from "../guards/file-lock.js";
 import { resolveTicketDir } from "./config.js";
 import type { ConductorStep } from "./conductor.js";
-import type { ListWaiting } from "./conductor-events.js";
+import type { ListWaiting, MailedQuestion } from "./conductor-events.js";
 import {
   AGENT_DECIDER, DECIDERS, DECISIONS_HEADER, findHandoffSections, isNamedHeading, parseManifest, readAgentDecision, readsNone,
   resolveWorktree, splitRow, ticketIds, type AgentDecisionPart, type DispatchableLane,
@@ -30,6 +30,17 @@ export type UnattendedCommand =
   | { cmd: "cap" }
   | { cmd: "answer"; reply: ReplyRequest }
   | { cmd: "take-answers" };
+
+export interface AnswerableQuestion { mail: number; text: string; asked: string; deadline?: string; subject: string; ticket?: string }
+
+export type OutsideChoice =
+  | { kind: "pick"; question: AnswerableQuestion; token: string }
+  | { kind: "recommended"; question: AnswerableQuestion }
+  | { kind: "ratify"; rulings: number[] }
+  | { kind: "overturn"; ruling: number }
+  | { kind: "accept"; id: string; scenarios?: string[] };
+
+export interface StoredFromOutside { number: number; line: string; hint?: string }
 
 export interface UnattendedContext {
   primary: string;
@@ -76,6 +87,19 @@ export const UNATTENDED_OUT = {
   refusedTicket: (manifest: string, id: string) => `no lane and no ruling row of ${manifest} names ${id}`,
   refusedScenario: (scenario: string, id: string) => `${scenario} is not a device-or-person scenario of ${id}`,
   refusedTopic: 'a topic is not empty and holds no "：" and no line break',
+  refusedMail: (mail: number) => `mail ${mail} is no question of this run`,
+  refusedMailTime: (mail: number) => `mail ${mail} has no readable time; answer it at the machine`,
+  refusedMailText: (mail: number) => `mail ${mail} has no text; answer it at the machine`,
+  refusedMailSubject: (mail: number) => `mail ${mail} names no ticket and no topic; answer it at the machine`,
+  refusedMailManifest: (mail: number) => `mail ${mail} names no manifest and none is recorded; answer it at the machine`,
+  refusedMailReplied: (mail: number, n: number) => `mail ${mail} has reply #${n} already`,
+  refusedMailLate: (mail: number, deadline: string) =>
+    `the time to answer mail ${mail} ended at ${deadline}; ratify or overturn the agent's ruling by its number`,
+  refusedMailOutdated: (mail: number, subject: string) => `mail ${mail} is out of date — ${subject} has a later reply`,
+  refusedRulingAnswered: (n: number) => `agent ruling ${n} has an answer already`,
+  refusedRulingPart: (n: number) => `agent ruling ${n} has no 改回 part; overturn it at the machine`,
+  refusedNoCheck: (id: string) => `${id} has no check that waits for a person`,
+  refusedCheck: (scenario: string, id: string) => `${scenario} is no check of ${id} that waits for a person`,
 };
 
 class Refusal extends Error {
@@ -189,6 +213,7 @@ interface Ledger {
   bytes: Buffer;
   text: string;
   table: DecisionsTable;
+  replies: StoredReply[];
   waiting: StoredReply[];
   nextNumber: number;
   entries: Entry[];
@@ -211,7 +236,7 @@ function readLedger(ctx: UnattendedContext): Ledger {
   const stored = waiting.flatMap((r) => r.rows.map((content): Entry =>
     ({ date: localDay(r.at), decider: HUMAN, content, source: replySource(r), stored: true })));
   return {
-    bytes, text, table, waiting,
+    bytes, text, table, replies, waiting,
     nextNumber: 1 + [...moved, ...replies.map((r) => r.number)].reduce((max, n) => Math.max(max, n), 0),
     entries: [...table.rows, ...stored],
     rulings: table.rows.filter((r) => r.ruling !== undefined),
@@ -551,6 +576,101 @@ async function answer(ctx: UnattendedContext, reply: ReplyRequest): Promise<numb
     else ctx.out(hint);
     return 0;
   });
+}
+
+export function answerableQuestion(mail: number, line: MailedQuestion | undefined, recorded: string | undefined):
+  { ok: true; question: AnswerableQuestion; manifest: string } | { ok: false; reason: string } {
+  const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
+  if (line === undefined) return no(UNATTENDED_OUT.refusedMail(mail));
+  const { text, asked, deadline, ticket } = line;
+  if (asked === undefined) return no(UNATTENDED_OUT.refusedMailTime(mail));
+  if (text === "") return no(UNATTENDED_OUT.refusedMailText(mail));
+  const subject = ticket ?? line.topic;
+  if (subject === undefined) return no(UNATTENDED_OUT.refusedMailSubject(mail));
+  const manifest = line.manifest ?? recorded;
+  if (manifest === undefined) return no(UNATTENDED_OUT.refusedMailManifest(mail));
+  return { ok: true, manifest, question: { mail, text, asked, deadline, subject, ticket } };
+}
+
+function hasLaterReply(ledger: Ledger, { asked, subject }: AnswerableQuestion): boolean {
+  const askedOn = localDay(asked);
+  return ledger.replies.some((r) => Date.parse(r.at) > Date.parse(asked) && r.rows.some((row) => ruledSubject(row) === subject)) ||
+    ledger.table.rows.some((r) => r.decider === HUMAN && replyNumber(r) === undefined && ruledSubject(r.content) === subject &&
+      /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.date > askedOn);
+}
+
+function rulingsToAnswer(ctx: UnattendedContext, ledger: Ledger, numbers: number[]): Entry[] {
+  const rulings = numbers.map((n) => {
+    const ruling = ledger.rulings.find((r) => r.ruling === n);
+    if (ruling === undefined) throw new Refusal(UNATTENDED_OUT.refusedRuling(ctx.manifestKey, n));
+    return ruling;
+  });
+  const answered = rulings.find((r) => answersTo(ledger, r).length > 0);
+  if (answered !== undefined) throw new Refusal(UNATTENDED_OUT.refusedRulingAnswered(answered.ruling as number));
+  return rulings;
+}
+
+function rowsOfChoice(ctx: UnattendedContext, ledger: Ledger, choice: OutsideChoice): string[] {
+  const mustName = (id: string): void => requireNamed(ctx, ledger, parseManifest(ledger.text).dispatchable, id);
+  switch (choice.kind) {
+    case "pick":
+    case "recommended": {
+      const { mail, text, deadline, subject, ticket } = choice.question;
+      if (ticket !== undefined) mustName(ticket);
+      const replied = ledger.replies.find((r) => r.mail === mail);
+      if (replied !== undefined) throw new Refusal(UNATTENDED_OUT.refusedMailReplied(mail, replied.number));
+      if (deadline !== undefined && ctx.now().getTime() > Date.parse(deadline)) {
+        throw new Refusal(UNATTENDED_OUT.refusedMailLate(mail, deadline));
+      }
+      if (hasLaterReply(ledger, choice.question)) throw new Refusal(UNATTENDED_OUT.refusedMailOutdated(mail, subject));
+      return [`裁決 ${subject}：問題「${text}」：${choice.kind === "pick" ? `選 ${choice.token}` : "照整合者的建議"}`];
+    }
+    case "ratify":
+      rulingsToAnswer(ctx, ledger, choice.rulings);
+      return [`追認 代理第 ${choice.rulings.join("、")} 項`];
+    case "overturn": {
+      const [ruling] = rulingsToAnswer(ctx, ledger, [choice.ruling]);
+      const { kind, subject, outcome, parts, problems } = readAgentDecision(ruling.content);
+      if (kind !== "裁決" || problems.length > 0 || parts.改回 === undefined) {
+        throw new Refusal(UNATTENDED_OUT.refusedRulingPart(choice.ruling));
+      }
+      const text = `不採用代理第 ${choice.ruling} 項的決定「${outcome}」，照它的改回做：${parts.改回}`;
+      return [`推翻 代理第 ${choice.ruling} 項：${text}`, `裁決 ${subject}：${text}`];
+    }
+    case "accept": {
+      const { id, scenarios } = choice;
+      mustName(id);
+      const waiting = waitingLines(ctx, ledger).checks.filter((c) => c.ticket === id).flatMap((c) => c.scenarios);
+      if (scenarios === undefined) {
+        if (waiting.length === 0) throw new Refusal(UNATTENDED_OUT.refusedNoCheck(id));
+        return [`驗收 ${id}：驗收通過`];
+      }
+      const unknown = scenarios.find((s) => !waiting.includes(s));
+      if (unknown !== undefined) throw new Refusal(UNATTENDED_OUT.refusedCheck(unknown, id));
+      return [`部分驗收 ${id} ${scenarios.join("、")}：驗收通過`];
+    }
+  }
+}
+
+export async function storeFromOutside(ctx: UnattendedContext, choice: OutsideChoice, by: string | undefined): Promise<StoredFromOutside | undefined> {
+  try {
+    const open = await ctx.integratorOpen();
+    const store = storeFile(ctx);
+    return await withFileLock(`${store}.lock`, () => {
+      const ledger = readLedger(ctx);
+      const rows = rowsOfChoice(ctx, ledger, choice);
+      const hint = open ? undefined : noIntegratorLine(ctx);
+      const number = ledger.nextNumber;
+      const mail = "question" in choice ? choice.question.mail : undefined;
+      const stored: StoredReply = { number, at: ctx.now().toISOString(), rows, outside: true, mail, by };
+      fs.appendFileSync(store, `${JSON.stringify(stored)}\n`);
+      if (open) ctx.mailIntegrator({ re: "take-answers", body: UNATTENDED_OUT.mail(number, ctx.manifestKey) });
+      return { number, line: UNATTENDED_OUT.recorded(number, oneLine(rows[0])), hint };
+    });
+  } catch (e) {
+    ctx.refuse(e instanceof Error ? e.message : String(e));
+    return undefined;
+  }
 }
 
 function insertAfterLine(bytes: Buffer, table: DecisionsTable, rows: string[]): Buffer {
