@@ -19,6 +19,7 @@
     "architect": ".claude/skills/agc-architect/SKILL.md"
   },
   "conductorEvents": true,
+  "conductorAnswers": true,
   "launchOptions": {
     "lane": {
       "model": "sonnet",
