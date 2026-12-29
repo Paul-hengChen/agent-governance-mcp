@@ -1,0 +1,9 @@
+# check-tickets does not report a test scenario that has a document read yet
+test/e734-ticket-checker.test.mjs | S1: the checker reports each of the ten test scenarios that have a document read, once and with its documents, counts 10 problems and exits 1
+test/e734-ticket-checker.test.mjs | S3: the document read stands beside the other problems of a draft without allowed paths, for the one complete scenario whose document exists
+# step 5 of the served spec-workshop text does not hold the search of each drafted ticket yet
+test/e734-spec-workshop-search.test.mjs | S8: served spec-workshop step 5 has a fresh subagent search each drafted ticket for decided cases without a scenario, once, between the check of the roles and the ticket review
+test/e481-ticket-reviewer.test.mjs | S6: served spec-workshop step 5 dispatches the ticket reviewer before approval (full and short form), with the no-subagent fallback, fix and ruling handling, the close rule and the review record line
+# the cap of the spec-workshop text is the new size, 17418, and the text still measures 16469; neither file is edited, both turn green with the text
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+test/e719-context-budget.test.mjs | S12: the context budget is stated in characters — every upper cap is the size measured again, the three lower bounds are 960, 6628 and 7136, and no token is counted
