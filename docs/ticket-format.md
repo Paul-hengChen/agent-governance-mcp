@@ -141,6 +141,25 @@ outlives the ticket: it stays in the suite and fails on the next change to the s
 rule. Whether the work stayed inside its allowed paths is checked on the diff instead, by the code reviewer and,
 when the work runs as lanes, by the fan-out check of the lane's diff.
 
+### Every decided case has a scenario
+
+The prose of a ticket, which is all of it outside the field block and the scenarios, decides what the change does;
+the scenarios check it. Every case that the prose decides has a scenario whose `Then` or `And` line fails when the
+finished change behaves otherwise in that case. The prose decides a case when it fixes something that a person or a
+program can observe after the change: a value, an output, a refusal, an exit code, an order, a limit, which of two
+sources wins, or what happens when something is missing, empty, repeated, wrong or fails.
+
+- A sentence that gives one rule for several actions, inputs or sources decides a case for each of them.
+- A value that is taken from somewhere decides a second case: what holds when it is not there.
+- Several cases of one rule may share a scenario. A scenario that only touches the same topic covers none of them.
+- Not a case: a reason, background, what was tried, which file holds the code, how the work is divided, what another
+  ticket does, what the ticket itself says is not checked, and whatever stays as it was before the change.
+
+Before a ticket is agreed, its prose is held against its scenarios sentence by sentence, best by someone who has read
+nothing but the ticket. A decided case that gets no scenario, for example because an existing test holds it, has a
+reason that is written down where the ticket was discussed. A case that turns up later is handled as *Scenarios added
+during the work* says.
+
 ### Filling in the test name later
 
 Whoever writes the ticket may write `Verification: automated test` before the test exists. Once the test
@@ -167,7 +186,7 @@ ticket is stopped (`stopped — <reason>`) and re-agreed instead.
 A case that turns up during the work is sorted three ways. When it extends behaviour that the ticket or the
 existing code already decides, it is appended as a scenario, with its verification line. When it would decide
 new behaviour, it is not appended: the ticket is stopped with the question (see *Batch summary*). When it is
-only an interface detail the scenarios leave open, such as a name, a parameter, an exit code or an output
+only an interface detail the ticket leaves open, such as a name, a parameter, an exit code or an output
 format, the test author decides it and records it in their report. Scenarios are appended only by whoever
 plans the work, when it is cut, and by the test author, while writing the tests; whoever builds or reviews the
 work and finds such a case hands it to the test author instead. One exception: a test that needs only a
@@ -386,6 +405,12 @@ ticket directory, except `README.md`; the directory is the `ticketDir` key of `.
 then a summary line. The paths of a `design` field and of the design file it names are resolved from the
 directory the checker runs in, the repository root. Exit status: 0 when every file is valid, 1 when any problem is
 found, 2 when it cannot run.
+
+In a ticket at `not started` it also reports a scenario that is verified by a test, in either form, and has a
+document read (*Tests never read documents*): a line from its first `When` up to its first `Then` says `is read` or
+`are read`, and a line before that `Then` names a `.md` file outside `content/`, `templates/` and `test/fixtures/`
+that exists or that `allowed paths` lists by its name. When the test reads no document after all, word the `When`
+line for what runs.
 
 The CI check of named tests is `node scripts/check-scenario-tests.mjs (--results <file>
 [--adapter <module>] | --run) [--tickets <dir>]`. It reads the same ticket directory, and reads the results through the default

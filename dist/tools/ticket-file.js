@@ -203,12 +203,12 @@ function quoteStopReasons(block) {
         return `${m[1]}'${m[2].trimEnd().replace(/'/g, "''")}'`;
     });
 }
-export function parseTicketFile(text) {
+function parseTicket(text) {
     const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
     const problems = [];
     const close = lines.findIndex((l, i) => i > 0 && l.trimEnd() === "---");
     if (lines[0]?.trimEnd() !== "---" || close < 0) {
-        return { fields: {}, scenarios: [], problems: ["no field block (the first line must be ---)"] };
+        return { result: { fields: {}, scenarios: [], problems: ["no field block (the first line must be ---)"] }, raw: [] };
     }
     let block;
     try {
@@ -241,7 +241,47 @@ export function parseTicketFile(text) {
             problems.push(`"needs device or person" is "${value}" but ${k} scenario(s) use device-or-person`);
         }
     }
-    return { fields, scenarios, problems };
+    return { result: { fields, scenarios, problems }, raw };
+}
+export function parseTicketFile(text) {
+    return parseTicket(text).result;
+}
+const READ_RE = /(?<![\w-])(?:is|are)\s+read(?![\w-])/;
+const PATH_SEPARATORS_RE = /[\s`"'’“”(),;:|]+/;
+const PATTERN_OR_PLACEHOLDER_RE = /[*?<>{}]/;
+const NOT_DOCUMENTS_RE = /^(?:content|templates|test\/fixtures)\//;
+function documentPaths(line) {
+    return line.split(PATH_SEPARATORS_RE)
+        .map((word) => word.replace(/[.!?]+$/, ""))
+        .filter((word) => word.endsWith(".md") && !PATTERN_OR_PLACEHOLDER_RE.test(word))
+        .map((word) => path.posix.normalize(word))
+        .filter((file) => !file.startsWith("/") && !file.startsWith("../") && !NOT_DOCUMENTS_RE.test(file));
+}
+function isFile(abs) {
+    return fs.existsSync(abs) && fs.statSync(abs).isFile();
+}
+function checkDocumentReads({ result, raw }, cwd) {
+    if (result.fields.status !== "not started")
+        return [];
+    const allowed = result.fields["allowed paths"] ?? [];
+    const problems = [];
+    result.scenarios.forEach(({ id, verification }, i) => {
+        if (verification?.kind !== "automated-test" && verification?.kind !== "test")
+            return;
+        const keywords = raw[i].lines.map((l) => KEYWORD_RE.exec(l)?.[1]);
+        const when = keywords.indexOf("When");
+        const then = keywords.indexOf("Then");
+        if (when < 0 || then < when)
+            return;
+        if (!raw[i].lines.slice(when, then).some((l) => READ_RE.test(l)))
+            return;
+        const named = new Set(raw[i].lines.slice(0, then).flatMap(documentPaths));
+        const documents = [...named].filter((file) => allowed.includes(file) || isFile(path.resolve(cwd, file)));
+        if (documents.length === 0)
+            return;
+        problems.push(`scenario ${id} is verified by a test but reads ${documents.join(", ")}; a test never reads a document, verify it by a command`);
+    });
+    return problems;
 }
 function tableCells(line) {
     return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
@@ -326,10 +366,12 @@ export function runCheckTicketsCli(argv, cwd) {
     let scenarioCount = 0;
     let problemCount = 0;
     for (const { shown, text } of files) {
-        const result = parseTicketFile(text);
+        const ticket = parseTicket(text);
+        const { result } = ticket;
         const design = result.fields.design;
         if (typeof design === "string" && design !== DESIGN_IGNORED)
             result.problems.push(...checkDesignFile(design, cwd));
+        result.problems.push(...checkDocumentReads(ticket, cwd));
         scenarioCount += result.scenarios.length;
         problemCount += result.problems.length;
         if (result.problems.length === 0)

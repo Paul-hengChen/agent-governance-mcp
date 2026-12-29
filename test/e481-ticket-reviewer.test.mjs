@@ -146,6 +146,8 @@ const SW = {
     "Verification is one of: automated test, command, device-or-person; a ticket with any device-or-person scenario sets `needs device or person: yes`.",
   rolesCheck:
     "The work is ready only when the chain's roles can carry out every ticket under the constitution and their SOPs (`<agc install>/content/skill-<role>.md`): each git operation it needs is granted to the role that would run it, the code compiles at every hand-off that the *Build gate* covers, the work divides into tasks within the `task_size` budget, and each file, tests included, has a role that may write it.",
+  search:
+    "Every case that a ticket's prose decides has a scenario (`<agc install>/docs/ticket-format.md`, *Every decided case has a scenario*). Before the ticket review, in the full steps and the short form alike, dispatch one fresh general-purpose subagent for each drafted ticket file to list the cases that no scenario covers. Give it the path of that file and the path and name of that section, and nothing from this session; it reads nothing else, goes through the prose sentence by sentence and writes no file. Answer each case with a scenario, with a corrected sentence, or with the reason why it needs none; a case that needs a new decision goes into the next question batch. Write into the record, for each ticket, how many cases were listed and how each was answered. Search each ticket once, one that is drafted during the review too; prose that changes later brings its scenario with it. On a host without subagents, go through the file yourself.",
   dispatch:
     "Before asking for approval, in the full steps and the short form alike (there on the drafted ticket, before its one confirmation), dispatch the `ticket-reviewer` subagent once the checkers named below pass, naming in the dispatch the source, the design source, the discussion record, the ticket files, the design file, and the manifest or trial manifest the wave-table checker ran on; on a host without subagents, ask the human to start the `ticket-reviewer` prompt in a fresh session with the same list and paste its result back.",
   findings: "Fix a factual error it finds yourself and tell the human; a challenge to a ruling becomes the next question batch, never a defence.",
@@ -382,8 +384,8 @@ test("S6: served spec-workshop step 5 dispatches the ticket reviewer before appr
   const text = composed("skill-spec-workshop.md", SW_DESCRIPTION);
   const s5 = between(text, "5. **Done condition**", "6. **End without filing**", "step 5");
   assert.ok(
-    s5.includes(standInPlaceholder([SW.anchor, SW.rolesCheck, ...SW_NEW, SW.next].join(" "))),
-    "the check of what the chain's roles may do sits directly after the verification sentence, then the four sentences, directly before the design-tool conflict sentence, one space apart",
+    s5.includes(standInPlaceholder([SW.anchor, SW.rolesCheck, SW.search, ...SW_NEW, SW.next].join(" "))),
+    "the check of what the chain's roles may do sits directly after the verification sentence, then the search of each drafted ticket, then the four sentences, directly before the design-tool conflict sentence, one space apart",
   );
   assert.ok(s5.trimEnd().endsWith(SW.pushback), "the accept-all sentence stays the closing sentence of step 5");
   assert.ok(SW.dispatch.includes("in the full steps and the short form alike"), "sanity: the dispatch sentence covers the short form");
