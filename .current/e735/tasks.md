@@ -22,3 +22,10 @@
 - [x] T-E736-10 [P2] sr-engineer: docs/bridge-contract.md (answering part, table of types, other places) and docs/config.md (row and part of conductorAnswers) (S15, S16, S17) | depends_on: T-E736-09
 - [x] T-E736-11 [P2] sr-engineer: docs/unattended-mode.md (fourth way, rule for the integrator, which command stores a reply, where commands read) and docs/architecture.md source layout (S18, S19) | depends_on: T-E736-10
 - [x] T-E736-12 [P2] sr-engineer: docs/agent-map.md, the unattended paragraph, the event-file line and the line numbers of moved citations, none added or removed (S19) | depends_on: T-E736-11
+- [ ] T-E737-01 [P0] qa-engineer: write the tests of telling the conductor, starting a fresh one and telling nobody (scenarios S1, S2, S3) in test/e737-reply-tells-conductor.test.mjs, spec specs/e735-e737-reply-tells-conductor.md | depends_on: none
+- [ ] T-E737-02 [P0] qa-engineer: write the tests of the failed cases and of two replies close together (S4, S5) in test/e737-reply-tells-conductor.test.mjs, write qa_reports/expected-red_e735-e737-reply-tells-conductor.txt | depends_on: T-E737-01
+- [ ] T-E737-03 [P1] sr-engineer: add the conductor-told line type of the event file in tools/conductor-events.ts (S1); build and commit dist/tools/conductor-events.* | depends_on: T-E737-02
+- [ ] T-E737-04 [P1] sr-engineer: in tools/conductor.ts, at step done for the recorded run's manifest, reply tells the run's conductor window or starts a fresh conductor and records it, under the note of an open (S1-S5); build and commit dist/tools/conductor.* | depends_on: T-E737-03
+- [ ] T-E737-05 [P2] sr-engineer: add the part "When the script tells you of replies" to The conductor in docs/unattended-mode.md (S6) | depends_on: T-E737-04
+- [ ] T-E737-06 [P2] sr-engineer: docs/bridge-contract.md (what follows a reply after the last wave, table of types) and the two sentences of docs/config.md on a window you open yourself (S7, S8) | depends_on: T-E737-05
+- [ ] T-E737-07 [P2] sr-engineer: docs/agent-map.md, the conductor's line, the line on the deny rules and the line numbers of moved citations, none added or removed (S8) | depends_on: T-E737-06
