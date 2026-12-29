@@ -66,7 +66,7 @@ export type ConductorEvent = RunStarted | {
     kind: "human-only" | "progress";
     text: string;
     manifest: string;
-} & Partial<ListWaiting>) | {
+} & ListWaiting) | {
     type: "close-window-by-hand";
     kind: "human-only";
     text: string;

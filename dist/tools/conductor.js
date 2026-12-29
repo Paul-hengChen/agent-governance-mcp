@@ -358,23 +358,47 @@ export function findQuestions(messages, floor) {
     });
 }
 const MAIL_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
-function questionDeadline(time, minutes) {
-    const deadline = new Date(MAIL_TIME_RE.test(time) ? Date.parse(time) + minutes * 60_000 : NaN);
+function mailTime(time) {
+    const read = new Date(MAIL_TIME_RE.test(time) ? time : NaN);
+    return Number.isNaN(read.getTime()) ? undefined : read;
+}
+function questionDeadline(asked, minutes) {
+    const deadline = new Date(asked.getTime() + minutes * 60_000);
     return Number.isNaN(deadline.getTime()) ? undefined : formatUtcSecond(deadline);
 }
-function questionEvents(messages, floor, window, minutes) {
+function questionSubject(primary, re) {
+    const split = /(?:^|\s)topic=/.exec(re);
+    const words = (split === null ? re : re.slice(0, split.index)).split(/\s+/);
+    const valueOf = (name) => words.find((w) => w.startsWith(name))?.slice(name.length) ?? "";
+    const named = valueOf("manifest=");
+    const manifest = named === "" ? undefined : insideKey(toPrimaryKey(primary, path.resolve(primary, named)));
+    const ticket = valueOf("ticket=");
+    const topic = split === null ? "" : re.slice(split.index + split[0].length).trim();
+    return {
+        timed: words.includes("timed"),
+        fields: {
+            ...(manifest === undefined ? {} : { manifest }),
+            ...(ticket !== "" ? { ticket } : topic === "" || topic.includes("：") ? {} : { topic }),
+        },
+    };
+}
+function questionEvents(primary, messages, floor, window, minutes) {
     return questionMails(messages, floor).map(({ msg, place }) => {
         const seq = msg.headers.seq?.trim() ?? "";
-        const asked = {
+        const asked = mailTime(msg.headers.time?.trim() ?? "");
+        const { timed, fields } = questionSubject(primary, msg.headers.re ?? "");
+        const question = {
             type: "question",
             text: msg.body.trim() === "" ? "" : msg.body.replace(/^\s*\n/, "").replace(/\n\s*$/, ""),
             mail: /^\d{1,15}$/.test(seq) ? Number(seq) : place,
             window,
+            ...(asked === undefined ? {} : { asked: formatUtcSecond(asked) }),
+            ...fields,
         };
-        if (minutes === undefined || !(msg.headers.re ?? "").split(/\s+/).includes("timed"))
-            return { ...asked, kind: "human-only" };
-        const deadline = questionDeadline(msg.headers.time?.trim() ?? "", minutes);
-        return { ...asked, kind: "timed-question", ...(deadline === undefined ? {} : { deadline }) };
+        if (minutes === undefined || !timed)
+            return { ...question, kind: "human-only" };
+        const deadline = asked === undefined ? undefined : questionDeadline(asked, minutes);
+        return { ...question, kind: "timed-question", ...(deadline === undefined ? {} : { deadline }) };
     });
 }
 export function hasWaveDoneReport(messages, floor) {
@@ -1153,7 +1177,7 @@ export async function conductorCheck(ctx, deps) {
         for (const q of findQuestions(messages, state.reportFloor)) {
             deps.out(CONDUCTOR_OUT.waiting(state.windowId, q.seq, q.question));
         }
-        await deps.events?.add(...questionEvents(messages, state.reportFloor, state.windowId, loadConfig(ctx.primary).unattendedAfterMinutes));
+        await deps.events?.add(...questionEvents(ctx.primary, messages, state.reportFloor, state.windowId, loadConfig(ctx.primary).unattendedAfterMinutes));
         return 0;
     }
     if (hasWaveDoneReport(parseMailboxMessages(readText(paths.toLane)), state.reportFloor)) {
@@ -1196,6 +1220,7 @@ async function conductorUnattended(ctx, deps, command, manifest) {
         return 2;
     }
     const printed = [];
+    let waiting;
     const code = await runUnattended({
         ...ctx,
         mailboxDir: paths.mailboxDir,
@@ -1209,11 +1234,12 @@ async function conductorUnattended(ctx, deps, command, manifest) {
             printed.push(line);
         },
         refuse,
+        listed: (shown) => { waiting = shown; },
         now: deps.now,
     }, command);
-    if (command.cmd === "list" && command.ticket === undefined && printed.length > 0) {
+    if (waiting !== undefined) {
         const kind = printed[0] === UNATTENDED_OUT.empty(manifestKey) ? "progress" : "human-only";
-        await deps.events?.add({ type: "list", kind, text: printed.join("\n"), manifest: manifestKey });
+        await deps.events?.add({ type: "list", kind, text: printed.join("\n"), manifest: manifestKey, ...waiting });
     }
     return code;
 }

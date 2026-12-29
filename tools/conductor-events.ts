@@ -25,7 +25,7 @@ export type ConductorEvent =
   | { type: "conductor-opened"; kind: "progress"; text: string; window: string }
   | { type: "run-ended"; kind: "progress" | "human-only"; text: string; manifest: string; waiting: { lane: string; why: string[] }[] }
   | ({ type: "question"; kind: "timed-question" | "human-only"; text: string; mail: number; window: string; asked?: string; deadline?: string } & QuestionSubject)
-  | ({ type: "list"; kind: "human-only" | "progress"; text: string; manifest: string } & Partial<ListWaiting>)
+  | ({ type: "list"; kind: "human-only" | "progress"; text: string; manifest: string } & ListWaiting)
   | { type: "close-window-by-hand"; kind: "human-only"; text: string }
   | { type: "integrator-gone"; kind: "problem"; text: string; wave: number; window: string }
   | { type: "window-not-closed"; kind: "problem"; text: string; window: string; of: "integrator" | "conductor" }
