@@ -9,8 +9,8 @@ import {
   type WindowLaunchOptions, type WorkspaceArtifactsMode, type WorkspaceConfig, type WorkspaceKnowledgeMode,
 } from "./config.js";
 import {
-  EVENTS_OUT, formatUtcSecond, openConductorEvents, pathMarker, runStartedEvent, type ConductorEvent, type ConductorEventLog,
-  type RefusedCommand,
+  EVENTS_OUT, formatUtcSecond, openConductorEvents, pathMarker, readQuestion, runStartedEvent, type ConductorEvent,
+  type ConductorEventLog, type ListWaiting, type MailedQuestion, type QuestionSubject, type RefusedCommand, type ReplyAnswer,
 } from "./conductor-events.js";
 import { isManifestClosed, parseManifest, resolveWorktree, splitRow, type DispatchableLane } from "./fanout-manifest.js";
 import { parseWaveTable } from "./fanout-waves.js";
@@ -23,19 +23,24 @@ import {
 import { HISTORY_BUCKET_RE, resolveLaneName } from "./lane-paths.js";
 import { prHostNotSetHint, resolvePrHost, type PrHostResolution } from "./pr-host.js";
 import { parseTicketFile } from "./ticket-file.js";
-import { UNATTENDED_OUT, runUnattended, splitScenarioIds, type ReplyRequest, type UnattendedCommand } from "./unattended.js";
+import {
+  UNATTENDED_OUT, answerableQuestion, runUnattended, splitScenarioIds, storeFromOutside, type OutsideChoice, type ReplyRequest,
+  type UnattendedCommand, type UnattendedContext,
+} from "./unattended.js";
 
 export const CONDUCTOR_STATE_FILE = "agc-conductor.json";
 export const CONDUCTOR_MAILBOX_DIR = "agc-conductor";
 export const CONDUCTOR_START_FILE = "agc-conductor-start.json";
+export const CONDUCTOR_REPLIES_FILE = "agc-conductor-replies.json";
 export const CONDUCTOR_STATE_VERSION = 1;
 export const INTEGRATOR_SLASH_LINE = oldSlashLine("integrator");
 export const CONDUCTOR_SLASH_LINE = oldSlashLine("conductor");
 export const CONDUCTOR_USAGE =
-  "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | start --record <record> [--by <label>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | take-answers [--manifest <manifest>]";
+  "usage: node scripts/conductor.mjs state | open (--record <record> [--target <branch>] | --manifest <manifest> --wave <n>) | precheck --record <record> [--target <branch>] | start --record <record> [--by <label>] | close | wake | wave-done [--pr-confirmed] | check | list [--ticket <id>] [--manifest <manifest>] | cap [--manifest <manifest>] | answer (--ratify | --overturn <n> --text <reply> | --ticket <id> --text <reply> | --accept <id> [--scenarios <ids>] --text <reply> | --topic <topic> --text <reply>) [--manifest <manifest>] | reply (--mail <n> (--recommended | --pick <token>) | (--ratify <n>[,<n>…] | --overturn <n> | --accept <id> [--scenarios <ids>]) [--manifest <manifest>]) [--by <label>] | take-answers [--manifest <manifest>]";
 export const fanoutLine = (record: string): string => `fan-out ${record}`;
 export const takeoverLine = (manifest: string, n: number): string => `接手 ${manifest}，開始第 ${n} 波次`;
 export const conductorTakeoverLine = (manifest: string, n: number): string => `接手調節 ${manifest}，第 ${n} 波次已關閉`;
+export const conductorRepliesLine = (manifest: string): string => `接手調節 ${manifest}，有回覆待處理`;
 
 export const CONDUCTOR_STEPS = ["opening", "integrator-open", "wave-closed", "integrator-gone", "done"] as const;
 export type ConductorStep = (typeof CONDUCTOR_STEPS)[number];
@@ -60,6 +65,7 @@ export type ConductorWindowFields = Pick<ConductorState, "conductorWindowId" | "
 type RunOrigin = ConductorWindowFields & Pick<ConductorState, "startedBy">;
 
 const DASH = "—";
+const CONFIG_KEY = ".current/.config.json";
 
 const LAUNCHER_FIX: ReadonlyMap<string, string> = new Map([
   [LAUNCH_OUT.refusedTier, '; fix: the human sets "cutApprovalAutoTier": { "manifest": true } in .current/.config.json — the conductor never sets it'],
@@ -87,6 +93,10 @@ export const CONDUCTOR_OUT = {
   conductorNotClosed: (id: string) => `not closed conductor — window ${id}; close it by hand`,
   conductorReminder: "close the earlier conductor's window by hand — the conductor script did not open it",
   conductorNotOpened: (why: string) => `conductor not opened — ${why}; open a conductor session by hand`,
+  conductorTold: (id: string, manifest: string) => `told conductor — window ${id}, replies of ${manifest}`,
+  conductorOpenedForReplies: (id: string, manifest: string) => `opened conductor — window ${id}, for the replies of ${manifest}`,
+  conductorBeingOpened: "conductor being opened — it takes this reply too",
+  stateNotWritten: (why: string) => `conductor: state not written — ${why}`,
   skipped: (n: number) => `wave ${n} skipped — every lane has a finish record`,
   closedManifest: (manifest: string) => `manifest closed — ${manifest}; no later wave opened`,
   gone: (n: number, what: string, id: string) => `integrator gone — wave ${n} of ${what}, window ${id}; no new window opened`,
@@ -124,6 +134,14 @@ export const CONDUCTOR_OUT = {
     `${key} is not in the primary checkout; fix: name the copy of the record in the primary checkout`,
   startBadPath: 'conductor: start takes a record path of letters, digits, ".", "_", "-" and "/", relative to the repository root',
   startBadLabel: 'conductor: start takes a label of 1 to 64 letters, digits, ".", "_", "-", "@" and ":"',
+  replyBadToken: "conductor: reply takes a token of 1 to 8 letters or digits",
+  replyBadId: 'conductor: reply takes a ticket id and scenario ids of 1 to 64 letters, digits, ".", "_" and "-"',
+  replyBadManifest: 'conductor: reply takes a manifest path of letters, digits, ".", "_", "-" and "/", relative to the repository root',
+  replyBadLabel: 'conductor: reply takes a label of 1 to 64 letters, digits, ".", "_", "-", "@" and ":"',
+  replyNeedsMode: (reasons: string[]) => `reply needs unattended mode — ${reasons.join(" and ")}`,
+  replySwitchedOff: `reply is switched off — "conductorAnswers" is not true in ${CONFIG_KEY}`,
+  replyNeedsEvents: `reply needs the event file — "conductorEvents" is not true in ${CONFIG_KEY}`,
+  integratorNotMailed: (why: string) => `conductor: integrator not mailed — ${why}`,
   startNotRepo: "this directory is not inside a git repository",
   started: (id: string, record: string) => `started conductor — window ${id}, record ${record}`,
   runUnderWay: (record: string, wave: number, step: string) => `a run is under way — record ${record}, wave ${wave}, step ${step}`,
@@ -182,7 +200,7 @@ export interface ConductorDeps {
   events?: ConductorEventLog;
 }
 
-export interface ConductorPaths { state: string; startNote: string; mailboxDir: string; toLane: string; toIntegrator: string }
+export interface ConductorPaths { state: string; startNote: string; openNote: string; mailboxDir: string; toLane: string; toIntegrator: string }
 export interface ConductorContext { primary: string; gitCommonDir: string }
 
 const realOr = (p: string): string => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
@@ -206,6 +224,7 @@ export function conductorPaths(gitCommonDir: string): ConductorPaths {
   return {
     state: path.join(gitCommonDir, CONDUCTOR_STATE_FILE),
     startNote: path.join(gitCommonDir, CONDUCTOR_START_FILE),
+    openNote: path.join(gitCommonDir, CONDUCTOR_REPLIES_FILE),
     mailboxDir,
     toLane: path.join(mailboxDir, "to-lane.md"),
     toIntegrator: path.join(mailboxDir, "to-integrator.md"),
@@ -295,7 +314,6 @@ async function settleStartNote<J, T>(paths: ConductorPaths, judge: (note: StartN
 }
 
 export const DEFAULT_TARGET = "main";
-const CONFIG_KEY = ".current/.config.json";
 
 export interface ConductorRun {
   target: string;
@@ -439,23 +457,49 @@ export function findQuestions(messages: MailboxMessage[], floor: number): { seq:
 
 const MAIL_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
-function questionDeadline(time: string, minutes: number): string | undefined {
-  const deadline = new Date(MAIL_TIME_RE.test(time) ? Date.parse(time) + minutes * 60_000 : NaN);
+function mailTime(time: string): Date | undefined {
+  const read = new Date(MAIL_TIME_RE.test(time) ? time : NaN);
+  return Number.isNaN(read.getTime()) ? undefined : read;
+}
+
+function questionDeadline(asked: Date, minutes: number): string | undefined {
+  const deadline = new Date(asked.getTime() + minutes * 60_000);
   return Number.isNaN(deadline.getTime()) ? undefined : formatUtcSecond(deadline);
 }
 
-function questionEvents(messages: MailboxMessage[], floor: number, window: string, minutes: number | undefined): ConductorEvent[] {
+function questionSubject(primary: string, re: string): { timed: boolean; fields: QuestionSubject } {
+  const split = /(?:^|\s)topic=/.exec(re);
+  const words = (split === null ? re : re.slice(0, split.index)).split(/\s+/);
+  const valueOf = (name: string): string => words.find((w) => w.startsWith(name))?.slice(name.length) ?? "";
+  const named = valueOf("manifest=");
+  const manifest = named === "" ? undefined : insideKey(toPrimaryKey(primary, path.resolve(primary, named)));
+  const ticket = valueOf("ticket=");
+  const topic = split === null ? "" : re.slice(split.index + split[0].length).trim();
+  return {
+    timed: words.includes("timed"),
+    fields: {
+      ...(manifest === undefined ? {} : { manifest }),
+      ...(ticket !== "" ? { ticket } : topic === "" || topic.includes("：") ? {} : { topic }),
+    },
+  };
+}
+
+function questionEvents(primary: string, messages: MailboxMessage[], floor: number, window: string, minutes: number | undefined): ConductorEvent[] {
   return questionMails(messages, floor).map(({ msg, place }) => {
     const seq = msg.headers.seq?.trim() ?? "";
-    const asked = {
+    const asked = mailTime(msg.headers.time?.trim() ?? "");
+    const { timed, fields } = questionSubject(primary, msg.headers.re ?? "");
+    const question = {
       type: "question" as const,
       text: msg.body.trim() === "" ? "" : msg.body.replace(/^\s*\n/, "").replace(/\n\s*$/, ""),
       mail: /^\d{1,15}$/.test(seq) ? Number(seq) : place,
       window,
+      ...(asked === undefined ? {} : { asked: formatUtcSecond(asked) }),
+      ...fields,
     };
-    if (minutes === undefined || !(msg.headers.re ?? "").split(/\s+/).includes("timed")) return { ...asked, kind: "human-only" };
-    const deadline = questionDeadline(msg.headers.time?.trim() ?? "", minutes);
-    return { ...asked, kind: "timed-question", ...(deadline === undefined ? {} : { deadline }) };
+    if (minutes === undefined || !timed) return { ...question, kind: "human-only" };
+    const deadline = asked === undefined ? undefined : questionDeadline(asked, minutes);
+    return { ...question, kind: "timed-question", ...(deadline === undefined ? {} : { deadline }) };
   });
 }
 
@@ -1213,7 +1257,7 @@ export async function conductorCheck(ctx: ConductorContext, deps: ConductorDeps)
     for (const q of findQuestions(messages, state.reportFloor)) {
       deps.out(CONDUCTOR_OUT.waiting(state.windowId, q.seq, q.question));
     }
-    await deps.events?.add(...questionEvents(messages, state.reportFloor, state.windowId, loadConfig(ctx.primary).unattendedAfterMinutes));
+    await deps.events?.add(...questionEvents(ctx.primary, messages, state.reportFloor, state.windowId, loadConfig(ctx.primary).unattendedAfterMinutes));
     return 0;
   }
   if (hasWaveDoneReport(parseMailboxMessages(readText(paths.toLane)), state.reportFloor)) {
@@ -1234,6 +1278,26 @@ async function integratorOpen(deps: ConductorDeps, state: ConductorState | undef
   try { return await deps.driver.exists(state.windowId); } catch { return true; }
 }
 
+const manifestKeyOf = (primary: string, named: string): string | undefined =>
+  insideKey(toPrimaryKey(primary, path.resolve(primary, named)));
+
+function unattendedContext(
+  ctx: ConductorContext, deps: ConductorDeps, paths: ConductorPaths, state: ConductorState | undefined, manifestKey: string,
+): UnattendedContext {
+  return {
+    ...ctx,
+    mailboxDir: paths.mailboxDir,
+    manifestKey,
+    run: state?.manifest === manifestKey ? { step: state.step, wave: state.wave } : undefined,
+    recordNames,
+    integratorOpen: () => integratorOpen(deps, state, manifestKey),
+    mailIntegrator: (message) => appendConductorReply(paths.toIntegrator, { ...message, time: deps.now() }),
+    out: deps.out,
+    refuse: (reason) => deps.err(CONDUCTOR_OUT.refused(reason)),
+    now: deps.now,
+  };
+}
+
 async function conductorUnattended(ctx: ConductorContext, deps: ConductorDeps, command: UnattendedCommand, manifest: string | undefined): Promise<number> {
   const refuse = (reason: string): void => deps.err(CONDUCTOR_OUT.refused(reason));
   const l = load(ctx, deps);
@@ -1244,38 +1308,231 @@ async function conductorUnattended(ctx: ConductorContext, deps: ConductorDeps, c
     refuse(UNATTENDED_OUT.refusedNoManifest);
     return 2;
   }
-  const manifestKey = insideKey(toPrimaryKey(ctx.primary, path.resolve(ctx.primary, named)));
+  const manifestKey = manifestKeyOf(ctx.primary, named);
   if (manifestKey === undefined) {
     refuse(UNATTENDED_OUT.refusedUnreadable(named));
     return 2;
   }
   const printed: string[] = [];
+  let waiting: ListWaiting | undefined;
   const code = await runUnattended({
-    ...ctx,
-    mailboxDir: paths.mailboxDir,
-    manifestKey,
-    run: state?.manifest === manifestKey ? { step: state.step, wave: state.wave } : undefined,
-    recordNames,
-    integratorOpen: () => integratorOpen(deps, state, manifestKey),
-    mailIntegrator: (message) => appendConductorReply(paths.toIntegrator, { ...message, time: deps.now() }),
+    ...unattendedContext(ctx, deps, paths, state, manifestKey),
     out: (line) => {
       deps.out(line);
       printed.push(line);
     },
-    refuse,
-    now: deps.now,
+    listed: (shown) => { waiting = shown; },
   }, command);
-  if (command.cmd === "list" && command.ticket === undefined && printed.length > 0) {
+  if (waiting !== undefined) {
     const kind = printed[0] === UNATTENDED_OUT.empty(manifestKey) ? "progress" : "human-only";
-    await deps.events?.add({ type: "list", kind, text: printed.join("\n"), manifest: manifestKey });
+    await deps.events?.add({ type: "list", kind, text: printed.join("\n"), manifest: manifestKey, ...waiting });
   }
   return code;
+}
+
+type OutsideAnswer =
+  | { kind: "pick"; mail: number; token: string }
+  | { kind: "recommended"; mail: number }
+  | Extract<OutsideChoice, { kind: "ratify" | "overturn" | "accept" }>;
+interface OutsideRequest { answer: OutsideAnswer; manifest?: string; by?: string }
+
+function replySwitchReasons(primary: string): string[] {
+  const config = loadConfig(primary);
+  const mode = config.unattendedAfterMinutes === undefined ? ["unattendedAfterMinutes is not set"] : mergesWaitForAPerson(primary);
+  return [
+    ...(mode.length === 0 ? [] : [CONDUCTOR_OUT.replyNeedsMode(mode)]),
+    ...(config.conductorAnswers === true ? [] : [CONDUCTOR_OUT.replySwitchedOff]),
+    ...(config.conductorEvents === true ? [] : [CONDUCTOR_OUT.replyNeedsEvents]),
+  ];
+}
+
+function replyAnswer(answer: OutsideAnswer): ReplyAnswer {
+  switch (answer.kind) {
+    case "pick": return { answer: "pick", mail: answer.mail, token: answer.token };
+    case "recommended": return { answer: "recommended", mail: answer.mail };
+    case "ratify": return { answer: "ratify", rulings: answer.rulings };
+    case "overturn": return { answer: "overturn", rulings: [answer.ruling] };
+    case "accept": return { answer: "accept", ticket: answer.id, scenarios: answer.scenarios };
+  }
+}
+
+interface OpenNote { startedAt: string }
+type DoneRun = ConductorState & { manifest: string };
+interface OpenClaim { run: DoneRun; note: OpenNote }
+
+const withOpenNoteLock = <T>(paths: ConductorPaths, act: () => T): Promise<T> => withFileLock(`${paths.openNote}.lock`, act);
+
+function doneRun(paths: ConductorPaths, manifestKey: string): DoneRun | undefined {
+  const read = readConductorState(paths.state);
+  if (!read.ok || read.state?.step !== "done" || read.state.manifest !== manifestKey) return undefined;
+  return { ...read.state, manifest: manifestKey };
+}
+
+function openUnderWay(paths: ConductorPaths, now: Date): boolean {
+  let note: unknown;
+  try { note = JSON.parse(readText(paths.openNote)); } catch { return false; }
+  return isObj(note) && typeof note.startedAt === "string" && Math.abs(now.getTime() - Date.parse(note.startedAt)) < START_NOTE_LIFE_MS;
+}
+
+function claimOpen(
+  paths: ConductorPaths, deps: ConductorDeps, manifestKey: string, gone: string | null,
+): Promise<OpenClaim | "nobody" | "being opened" | "changed"> {
+  return withOpenNoteLock(paths, () => {
+    const run = doneRun(paths, manifestKey);
+    if (run === undefined) return "nobody";
+    const now = deps.now();
+    if (openUnderWay(paths, now)) return "being opened";
+    if (run.conductorWindowId !== gone) return "changed";
+    const note: OpenNote = { startedAt: now.toISOString() };
+    writeJsonFile(paths.openNote, note);
+    return { run, note };
+  });
+}
+
+function recordRepliesConductor(paths: ConductorPaths, deps: ConductorDeps, run: DoneRun, window: string): void {
+  const current = doneRun(paths, run.manifest);
+  if (current === undefined || current.record !== run.record || current.target !== run.target) return;
+  const { version: _v, updatedAt: _u, ...rest } = current;
+  save(paths, deps, { ...rest, conductorWindowId: window });
+}
+
+async function endOpen(paths: ConductorPaths, deps: ConductorDeps, { run, note }: OpenClaim, window?: string): Promise<void> {
+  try {
+    await withOpenNoteLock(paths, () => {
+      try {
+        if (window !== undefined) recordRepliesConductor(paths, deps, run, window);
+      } finally {
+        if (readText(paths.openNote) === jsonText(note)) fs.rmSync(paths.openNote, { force: true });
+      }
+    });
+  } catch (e) {
+    deps.err(CONDUCTOR_OUT.stateNotWritten(firstLine(errText(e))));
+  }
+}
+
+async function repliesConductorFailed(deps: ConductorDeps, error: string, window?: string): Promise<void> {
+  const why = firstLine(error);
+  const text = CONDUCTOR_OUT.conductorNotOpened(window === undefined ? why : CONDUCTOR_OUT.conductorWindow(window, why));
+  deps.err(text);
+  await deps.events?.add({ type: "conductor-not-opened", kind: "problem", text });
+}
+
+async function tellWindow(deps: ConductorDeps, { manifest }: DoneRun, window: string): Promise<"gone" | "settled"> {
+  try {
+    if (!(await deps.driver.exists(window))) return "gone";
+    await sendText(deps.driver, deps.clock, window, conductorRepliesLine(manifest));
+  } catch (e) {
+    await repliesConductorFailed(deps, errText(e), window);
+    return "settled";
+  }
+  const text = CONDUCTOR_OUT.conductorTold(window, manifest);
+  deps.out(text);
+  await deps.events?.add({ type: "conductor-told", kind: "progress", text, window, manifest });
+  return "settled";
+}
+
+async function openForReplies(ctx: ConductorContext, deps: ConductorDeps, paths: ConductorPaths, claim: OpenClaim): Promise<void> {
+  const { manifest, target } = claim.run;
+  const { id, why } = await openConductorWindow(deps, () => conductorLaunchCommand(ctx, deps, "conductor", target), conductorRepliesLine(manifest));
+  if (id === undefined) {
+    await endOpen(paths, deps, claim);
+    return repliesConductorFailed(deps, why);
+  }
+  if (why !== undefined) {
+    try { await closeWindow(deps.driver, deps.clock, id); } catch {}
+    await endOpen(paths, deps, claim);
+    return repliesConductorFailed(deps, why, id);
+  }
+  await endOpen(paths, deps, claim, id);
+  const text = CONDUCTOR_OUT.conductorOpenedForReplies(id, manifest);
+  deps.out(text);
+  await deps.events?.add({ type: "conductor-opened", kind: "progress", text, window: id });
+}
+
+async function tellConductor(ctx: ConductorContext, deps: ConductorDeps, paths: ConductorPaths, manifestKey: string): Promise<boolean> {
+  const beingOpened = (): true => {
+    deps.out(CONDUCTOR_OUT.conductorBeingOpened);
+    return true;
+  };
+  try {
+    for (;;) {
+      const run = doneRun(paths, manifestKey);
+      if (run === undefined) return false;
+      if (openUnderWay(paths, deps.now())) return beingOpened();
+      const window = run.conductorWindowId;
+      if (window !== null && (await tellWindow(deps, run, window)) === "settled") return true;
+      const claim = await claimOpen(paths, deps, manifestKey, window);
+      if (claim === "nobody") return false;
+      if (claim === "being opened") return beingOpened();
+      if (claim !== "changed") {
+        await openForReplies(ctx, deps, paths, claim);
+        return true;
+      }
+    }
+  } catch (e) {
+    await repliesConductorFailed(deps, errText(e));
+    return true;
+  }
+}
+
+async function conductorReply(ctx: ConductorContext, deps: ConductorDeps, { answer, manifest, by }: OutsideRequest): Promise<number> {
+  const refuse = (...reasons: string[]): number => {
+    for (const reason of reasons) deps.err(CONDUCTOR_OUT.refused(reason));
+    return 1;
+  };
+  const missing = replySwitchReasons(ctx.primary);
+  if (missing.length > 0) return refuse(...missing);
+  const l = load(ctx, deps);
+  if (!l.ok) return 1;
+  const { paths, state } = l;
+  const recorded = state?.manifest ?? undefined;
+
+  let choice: OutsideChoice;
+  let named = manifest ?? recorded;
+  if ("mail" in answer) {
+    let line: MailedQuestion | undefined;
+    try {
+      line = readQuestion(ctx.gitCommonDir, answer.mail);
+    } catch (e) {
+      return refuse(firstLine(errText(e)));
+    }
+    const found = answerableQuestion(answer.mail, line, recorded);
+    if (!found.ok) return refuse(found.reason);
+    const { question } = found;
+    choice = answer.kind === "pick" ? { kind: "pick", question, token: answer.token } : { kind: "recommended", question };
+    named = found.manifest;
+  } else {
+    choice = answer;
+  }
+  if (named === undefined) return refuse(UNATTENDED_OUT.refusedNoManifest);
+  const manifestKey = manifestKeyOf(ctx.primary, named);
+  if (manifestKey === undefined) return refuse(UNATTENDED_OUT.refusedUnreadable(named));
+
+  const outside = unattendedContext(ctx, deps, paths, state, manifestKey);
+  const stored = await storeFromOutside({
+    ...outside,
+    mailIntegrator: (message) => {
+      try {
+        outside.mailIntegrator(message);
+      } catch (e) {
+        deps.err(CONDUCTOR_OUT.integratorNotMailed(firstLine(errText(e))));
+      }
+    },
+  }, choice, by);
+  if (stored === undefined) return 1;
+  deps.out(stored.line);
+  await deps.events?.add({
+    type: "reply", kind: "progress", text: stored.line, reply: stored.number, manifest: manifestKey, ...replyAnswer(answer), by,
+  });
+  const settled = await tellConductor(ctx, deps, paths, manifestKey);
+  if (!settled && stored.hint !== undefined) deps.out(stored.hint);
+  return 0;
 }
 
 export type ConductorCommand =
   | { cmd: "state" } | { cmd: "close" } | { cmd: "wake" } | { cmd: "wave-done"; prConfirmed?: true } | { cmd: "check" }
   | { cmd: "open"; target: OpenTarget } | { cmd: "precheck"; target: RecordTarget } | { cmd: "start"; request: StartRequest }
-  | { cmd: "unattended"; command: UnattendedCommand; manifest?: string };
+  | { cmd: "unattended"; command: UnattendedCommand; manifest?: string } | { cmd: "reply"; request: OutsideRequest };
 
 const BARE = new Set(["state", "close", "wake", "wave-done", "check"]);
 const WAVE_RE = /^[1-9]\d*$/;
@@ -1329,6 +1586,53 @@ function parseUnattendedArgv(cmd: string, rest: string[], allowed: readonly stri
   return reply === undefined ? undefined : wrap({ cmd: "answer", reply });
 }
 
+const OUTSIDE_KINDS = ["--mail", "--ratify", "--overturn", "--accept"] as const;
+const OUTSIDE_FLAGS: ReadonlySet<string> = new Set([...OUTSIDE_KINDS, "--recommended", "--pick", "--scenarios", "--manifest", "--by"]);
+
+const outsideNumber = (value: string): number | undefined => (/^[1-9]\d{0,14}$/.test(value) ? Number(value) : undefined);
+
+function outsideAnswer(flags: Map<string, string>): OutsideAnswer | undefined {
+  const kinds = OUTSIDE_KINDS.filter((f) => flags.has(f));
+  const [kind] = kinds;
+  const token = flags.get("--pick");
+  const ids = flags.get("--scenarios");
+  const choosesOption = Number(token !== undefined) + Number(flags.has("--recommended"));
+  if (kinds.length !== 1 || choosesOption !== (kind === "--mail" ? 1 : 0)) return undefined;
+  if ((ids !== undefined && kind !== "--accept") || (flags.has("--manifest") && kind === "--mail")) return undefined;
+  const value = flags.get(kind) ?? "";
+  switch (kind) {
+    case "--mail": {
+      const mail = outsideNumber(value);
+      if (mail === undefined) return undefined;
+      return token === undefined ? { kind: "recommended", mail } : { kind: "pick", mail, token };
+    }
+    case "--ratify": {
+      const numbers = value.split(",");
+      const rulings = [...new Set(numbers.map(outsideNumber).filter((n) => n !== undefined))];
+      return rulings.length === numbers.length ? { kind: "ratify", rulings } : undefined;
+    }
+    case "--overturn": {
+      const ruling = outsideNumber(value);
+      return ruling === undefined ? undefined : { kind: "overturn", ruling };
+    }
+    case "--accept":
+      return ids === undefined ? { kind: "accept", id: value } : { kind: "accept", id: value, scenarios: [...new Set(splitScenarioIds(ids))] };
+  }
+}
+
+function parseOutside(rest: string[]): ConductorCommand | undefined {
+  const flags = new Map<string, string>();
+  for (let i = 0; i < rest.length; i++) {
+    const flag = rest[i];
+    if (!OUTSIDE_FLAGS.has(flag) || flags.has(flag)) return undefined;
+    const value = flag === "--recommended" ? "" : rest[++i];
+    if (value === undefined || OUTSIDE_FLAGS.has(value)) return undefined;
+    flags.set(flag, value);
+  }
+  const answer = outsideAnswer(flags);
+  return answer === undefined ? undefined : { cmd: "reply", request: { answer, manifest: flags.get("--manifest"), by: flags.get("--by") } };
+}
+
 function flagValues(rest: string[], allowed: ReadonlySet<string>): Map<string, string> | undefined {
   if (rest.length === 0 || rest.length % 2 !== 0) return undefined;
   const flags = new Map<string, string>();
@@ -1344,6 +1648,7 @@ export function parseConductorArgv(argv: string[]): ConductorCommand | undefined
   if (cmd === undefined) return undefined;
   if (cmd === "wave-done" && rest.length === 1 && rest[0] === "--pr-confirmed") return { cmd, prConfirmed: true };
   if (BARE.has(cmd)) return rest.length === 0 ? ({ cmd } as ConductorCommand) : undefined;
+  if (cmd === "reply") return parseOutside(rest);
   const allowed = UNATTENDED_FLAGS.get(cmd);
   if (allowed !== undefined) return parseUnattendedArgv(cmd, rest, allowed);
   if (cmd !== "open" && cmd !== "precheck" && cmd !== "start") return undefined;
@@ -1367,7 +1672,7 @@ export function parseConductorArgv(argv: string[]): ConductorCommand | undefined
 const REFUSED_COMMANDS: readonly RefusedCommand[] = ["state", "open", "close", "wake", "wave-done", "check"];
 const writesRefusal = (cmd: string): cmd is RefusedCommand => (REFUSED_COMMANDS as readonly string[]).includes(cmd);
 
-async function runCommand(command: Exclude<ConductorCommand, { cmd: "start" }>, ctx: ConductorContext, deps: ConductorDeps): Promise<number> {
+async function runCommand(command: Exclude<ConductorCommand, { cmd: "start" | "reply" }>, ctx: ConductorContext, deps: ConductorDeps): Promise<number> {
   switch (command.cmd) {
     case "state": return conductorState(ctx, deps);
     case "open": return conductorOpen(ctx, deps, command.target);
@@ -1398,9 +1703,37 @@ async function runStart(request: StartRequest, deps: ConductorDeps, cwd: string)
   }
   const record = toPrimaryKey(ctx.primary, path.resolve(cwd, request.record));
   if (!isStartPath(record)) return wrong(CONDUCTOR_OUT.startBadPath);
-  const mark = pathMarker(ctx.primary);
-  const marked = { ...deps, out: (line: string) => deps.out(mark(line)), err: (line: string) => deps.err(mark(line)) };
-  return conductorStart(ctx, marked, { ...request, record });
+  return conductorStart(ctx, markedDeps(deps, ctx.primary), { ...request, record });
+}
+
+function replyFormProblem({ answer, manifest, by }: OutsideRequest): string | undefined {
+  const isId = (id: string): boolean => /^[\p{L}\p{M}\p{Nd}._-]{1,64}$/u.test(id);
+  if (answer.kind === "pick" && !/^[\p{L}\p{M}\p{Nd}]{1,8}$/u.test(answer.token)) return CONDUCTOR_OUT.replyBadToken;
+  if (answer.kind === "accept" && !(isId(answer.id) && answer.scenarios?.length !== 0 && (answer.scenarios ?? []).every(isId))) {
+    return CONDUCTOR_OUT.replyBadId;
+  }
+  if (manifest !== undefined && !isStartPath(manifest)) return CONDUCTOR_OUT.replyBadManifest;
+  return by === undefined || isStartLabel(by) ? undefined : CONDUCTOR_OUT.replyBadLabel;
+}
+
+const markedDeps = (deps: ConductorDeps, primary: string): ConductorDeps => {
+  const mark = pathMarker(primary);
+  return { ...deps, out: (line) => deps.out(mark(line)), err: (line) => deps.err(mark(line)) };
+};
+
+async function runReply(request: OutsideRequest, deps: ConductorDeps, cwd: string): Promise<number> {
+  const problem = replyFormProblem(request);
+  if (problem !== undefined) {
+    deps.err(problem);
+    return 2;
+  }
+  const ctx = resolveConductorContext(cwd, deps.git);
+  if ("error" in ctx) {
+    deps.err(CONDUCTOR_OUT.refused(CONDUCTOR_OUT.startNotRepo));
+    return 1;
+  }
+  const marked = markedDeps(deps, ctx.primary);
+  return conductorReply(ctx, { ...marked, events: openConductorEvents(ctx, marked) }, request);
 }
 
 export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: string): Promise<number> {
@@ -1410,6 +1743,7 @@ export async function runConductorCli(argv: string[], deps: ConductorDeps, cwd: 
     return 2;
   }
   if (parsed.cmd === "start") return runStart(parsed.request, deps, cwd);
+  if (parsed.cmd === "reply") return runReply(parsed.request, deps, cwd);
   let command = parsed;
   if (command.cmd === "open" || command.cmd === "precheck") {
     const t = command.target;

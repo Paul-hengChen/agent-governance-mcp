@@ -1,4 +1,5 @@
 import type { ConductorStep } from "./conductor.js";
+import type { ListWaiting, MailedQuestion } from "./conductor-events.js";
 import { type DispatchableLane } from "./fanout-manifest.js";
 export type ReplyRequest = {
     kind: "ratify";
@@ -31,6 +32,37 @@ export type UnattendedCommand = {
 } | {
     cmd: "take-answers";
 };
+export interface AnswerableQuestion {
+    mail: number;
+    text: string;
+    asked: string;
+    deadline?: string;
+    subject: string;
+    ticket?: string;
+}
+export type OutsideChoice = {
+    kind: "pick";
+    question: AnswerableQuestion;
+    token: string;
+} | {
+    kind: "recommended";
+    question: AnswerableQuestion;
+} | {
+    kind: "ratify";
+    rulings: number[];
+} | {
+    kind: "overturn";
+    ruling: number;
+} | {
+    kind: "accept";
+    id: string;
+    scenarios?: string[];
+};
+export interface StoredFromOutside {
+    number: number;
+    line: string;
+    hint?: string;
+}
 export interface UnattendedContext {
     primary: string;
     gitCommonDir: string;
@@ -48,6 +80,7 @@ export interface UnattendedContext {
     }) => void;
     out: (line: string) => void;
     refuse: (reason: string) => void;
+    listed?: (waiting: ListWaiting) => void;
     now: () => Date;
 }
 export declare const UNATTENDED_OUT: {
@@ -79,7 +112,28 @@ export declare const UNATTENDED_OUT: {
     refusedTicket: (manifest: string, id: string) => string;
     refusedScenario: (scenario: string, id: string) => string;
     refusedTopic: string;
+    refusedMail: (mail: number) => string;
+    refusedMailTime: (mail: number) => string;
+    refusedMailText: (mail: number) => string;
+    refusedMailSubject: (mail: number) => string;
+    refusedMailManifest: (mail: number) => string;
+    refusedMailReplied: (mail: number, n: number) => string;
+    refusedMailLate: (mail: number, deadline: string) => string;
+    refusedMailOutdated: (mail: number, subject: string) => string;
+    refusedRulingAnswered: (n: number) => string;
+    refusedRulingPart: (n: number) => string;
+    refusedNoCheck: (id: string) => string;
+    refusedCheck: (scenario: string, id: string) => string;
 };
 export declare const splitScenarioIds: (ids: string) => string[];
+export declare function answerableQuestion(mail: number, line: MailedQuestion | undefined, recorded: string | undefined): {
+    ok: true;
+    question: AnswerableQuestion;
+    manifest: string;
+} | {
+    ok: false;
+    reason: string;
+};
+export declare function storeFromOutside(ctx: UnattendedContext, choice: OutsideChoice, by: string | undefined): Promise<StoredFromOutside | undefined>;
 export declare function runUnattended(ctx: UnattendedContext, command: UnattendedCommand): Promise<number>;
 //# sourceMappingURL=unattended.d.ts.map

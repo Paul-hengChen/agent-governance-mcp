@@ -201,12 +201,22 @@ path of the manifest. Then start a background timer of `unattendedAfterMinutes` 
 and both mailboxes.
 
 The human's answer counts at any time until the manifest holds the row of the ruling. After that it is an overturn. It
-comes in one of three ways: in the conductor's window, in the integrator's window, or as a pull request to `<target>`
-that settles the question in the ticket file.
+comes in one of four ways: in the conductor's window, in the integrator's window, as a pull request to `<target>` that
+settles the question in the ticket file, or through a program outside agc that calls `conductor.mjs reply`.
 
-The mail of a question whose timer you start has the subject `question timed` (`--re "question timed"`). The mail of a
-question that stays with the human keeps the subject `question`. The conductor's script reads the subject to tell the
-human until when an answer still counts.
+The subject of the mail of a question (`--re "<subject>"`) begins with `question timed` when you start a timer for it and
+with `question` when you start none. Timed or not, it then goes on with two words:
+
+- `manifest=<path>`, the path of the manifest from the root of the repository;
+- then `ticket=<id>` when the question is about one ticket, or `topic=<topic>` for any other question. The topic is the
+  rest of the subject: it can hold spaces, and it holds no `：`.
+
+An example: `question timed manifest=specs/fanout-e745.md ticket=E745`. The mail of a stop that has no question to put
+keeps the subject `question`, with nothing after it. The conductor's script reads the subject to tell the human until
+when an answer still counts, and to name the manifest and the ticket or the topic in its event file.
+
+In the text of the question, label each option with a token of 1 to 8 letters or digits, such as `A` and `B`. The
+question says which option the integrator recommends, or that it recommends none.
 
 Besides running lanes, merging waits only while a timer, a ruling or a simulated acceptance is under way. It never waits
 for a question that stays with the human. Such a question holds up its own ticket and the tickets that depend on it,
@@ -426,8 +436,8 @@ of ticket-reviewer is not `close`. Then write an `整合者` row `留給人類 <
 *Committing a ruling* says. The ticket stays stopped with its `## Open question`, and unrelated work goes on. A question
 that belongs to no ticket stops only the step it blocks.
 
-When a question that is left to the human was mailed with the subject `question timed`, mail it once more, with the
-subject `question`.
+When a question that is left to the human was mailed with a subject that begins with `question timed`, mail it
+once more, with `question` in place of `question timed` and the same two words after it.
 
 The items of the manifest's `### 待人類決定` are only listed and never given to an agent. So a question that blocks something
 is never written there.
@@ -498,6 +508,12 @@ manual verification, a reply that asks for nothing the ticket lacks needs nothin
 manifest carries it out. For a lane whose `approval` cell is `human`, a reply that the human need not see the cut is the
 order to clear that cell. Do so, commit the manifest and run the launcher again yourself, once no run is active: the
 conductor does not open an earlier `波次` again for a lane without `相依`.
+
+**A row whose `出處` ends `，外部程式`** was passed on by a program outside agc and counts as the human's own answer. A `裁決`
+that answers a question this way holds the question in 「」 in front of the choice. `選 <token>` is the option that the
+question labels with that token, and `照整合者的建議` is the option that the question recommends. Carry the row out as the
+`裁決 <ticket>` or `裁決 <topic>` that it is. When the question offers no such option, or recommends none, the row decides
+nothing: ask the question again as *Asking and waiting* says, with the reply beside it.
 
 **`裁決 沒說回答哪一題`** starts nothing by itself. Ask each open question that the reply can mean again, as *Asking and waiting*
 says, with the reply beside it. When none is open, what the reply means is a question that stays with the human, on the
@@ -583,6 +599,9 @@ Turn each reply the human gives in your window into an `answer` call, and never 
 Before you store a reply on a ticket, run `conductor.mjs list --ticket <id>`: it shows the question that is open there
 and every earlier ruling and answer.
 
+`conductor.mjs reply` is the command of a program outside agc, which passes on a choice that the human made there
+(`docs/bridge-contract.md`). The conductor never runs `reply`.
+
 | the human | command |
 |---|---|
 | ratifies all that the last list showed | `answer --ratify`, which takes no text |
@@ -634,6 +653,22 @@ the command only on the human's word.
 In the first wave no manifest is recorded yet: `list` and `answer` get `--manifest <manifest>`, with the path that the
 integrator's mail names.
 
+### When the script tells you of replies
+
+After the last wave no session waits for a reply that a program outside agc passes on. So when `conductor.mjs reply` has
+stored one then, the script types this line into your window, or starts a fresh conductor session with it as its first
+message:
+
+`接手調節 <manifest>，有回覆待處理`
+
+On this line run `conductor.mjs state` and `conductor.mjs list`, as a session that starts does.
+
+- When `list` prints the command that opens an integrator, run that command at once and arm the mailbox watch again. Do
+  not wait for more answers: nobody is at your window.
+- When `list` prints no such command, an integrator is open or no reply is left to move. Do nothing more.
+
+The line carries no answer: the reply is in the store already. Store no reply because of the line.
+
 ### When you still wait for the human
 
 When the integrator's window is gone or does not close, or the state of a pull request cannot be read, notify the human
@@ -641,8 +676,8 @@ and wait, as the SOP says. Open no integrator by yourself and ask no agent.
 
 ### Where the commands read
 
-`list`, `cap`, `answer` and `take-answers`, and for the config `state` and `open`, read the primary checkout. This is an
-exception to *Where it reads* in the conductor SOP.
+`list`, `cap`, `answer`, `reply` and `take-answers`, and for the config `state` and `open`, read the primary checkout.
+This is an exception to *Where it reads* in the conductor SOP.
 
 ## What the human should know
 
@@ -654,4 +689,5 @@ An amendment counts as an answer when it settles a ticket's question in the tick
 what a ticket of a started lane asks, or gives any ticket up. The next take-over check then shows the target branch as
 behind, a `DIFF` that stops it until it is answered like any question.
 
-After the last wave nobody looks at the target branch any more. An answer goes into the conductor's window then.
+After the last wave nobody looks at the target branch any more. An answer goes into the conductor's window then, or
+through a program outside agc that calls `conductor.mjs reply`.

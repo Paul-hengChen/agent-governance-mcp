@@ -80,6 +80,21 @@ function appendEvents(file, events, primary, now) {
     const lines = fresh.map((event, i) => `${JSON.stringify({ v: EVENTS_VERSION, seq: last + 1 + i, at, ...event }, (_key, value) => (typeof value === "string" ? mark(value) : value))}\n`);
     fs.appendFileSync(file, (text === "" || text.endsWith("\n") ? "" : "\n") + lines.join(""));
 }
+export function readQuestion(gitCommonDir, mail) {
+    const line = writtenLines(readIfThere(path.join(gitCommonDir, CONDUCTOR_EVENTS_FILE)))
+        .find((written) => written.type === "question" && written.mail === mail);
+    if (line === undefined)
+        return undefined;
+    const filled = (value) => (typeof value === "string" && value !== "" ? value : undefined);
+    const time = (value) => {
+        const text = filled(value);
+        return text === undefined || Number.isNaN(Date.parse(text)) ? undefined : text;
+    };
+    return {
+        mail, text: filled(line.text) ?? "", asked: time(line.asked), deadline: time(line.deadline),
+        manifest: filled(line.manifest), ticket: filled(line.ticket), topic: filled(line.topic),
+    };
+}
 export function openConductorEvents(ctx, deps) {
     if (loadConfig(ctx.primary).conductorEvents !== true)
         return undefined;
