@@ -215,8 +215,8 @@ An example: `question timed manifest=specs/fanout-e745.md ticket=E745`. The mail
 keeps the subject `question`, with nothing after it. The conductor's script reads the subject to tell the human until
 when an answer still counts, and to name the manifest and the ticket or the topic in its event file.
 
-In the text of the question, label each option with a token of 1 to 8 letters or digits, such as `A` and `B`, and say
-which option you recommend, or that the integrator recommends none.
+In the text of the question, label each option with a token of 1 to 8 letters or digits, such as `A` and `B`. The
+question says which option the integrator recommends, or that it recommends none.
 
 Besides running lanes, merging waits only while a timer, a ruling or a simulated acceptance is under way. It never waits
 for a question that stays with the human. Such a question holds up its own ticket and the tickets that depend on it,
