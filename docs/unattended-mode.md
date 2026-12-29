@@ -204,9 +204,19 @@ The human's answer counts at any time until the manifest holds the row of the ru
 comes in one of three ways: in the conductor's window, in the integrator's window, or as a pull request to `<target>`
 that settles the question in the ticket file.
 
-The mail of a question whose timer you start has the subject `question timed` (`--re "question timed"`). The mail of a
-question that stays with the human keeps the subject `question`. The conductor's script reads the subject to tell the
-human until when an answer still counts.
+The subject of the mail of a question (`--re "<subject>"`) begins with `question timed` when you start a timer for it and
+with `question` when you start none. Timed or not, it then goes on with two words:
+
+- `manifest=<path>`, the path of the manifest from the root of the repository;
+- then `ticket=<id>` when the question is about one ticket, or `topic=<topic>` for any other question. The topic is the
+  rest of the subject: it can hold spaces, and it holds no `：`.
+
+An example: `question timed manifest=specs/fanout-e745.md ticket=E745`. The mail of a stop that has no question to put
+keeps the subject `question`, with nothing after it. The conductor's script reads the subject to tell the human until
+when an answer still counts, and to name the manifest and the ticket or the topic in its event file.
+
+In the text of the question, label each option with a token of 1 to 8 letters or digits, such as `A` and `B`, and say
+which option you recommend, or that the integrator recommends none.
 
 Besides running lanes, merging waits only while a timer, a ruling or a simulated acceptance is under way. It never waits
 for a question that stays with the human. Such a question holds up its own ticket and the tickets that depend on it,
@@ -426,8 +436,8 @@ of ticket-reviewer is not `close`. Then write an `整合者` row `留給人類 <
 *Committing a ruling* says. The ticket stays stopped with its `## Open question`, and unrelated work goes on. A question
 that belongs to no ticket stops only the step it blocks.
 
-When a question that is left to the human was mailed with the subject `question timed`, mail it once more, with the
-subject `question`.
+When a question that is left to the human was mailed with a subject that begins with `question timed`, mail it
+once more, with `question` in place of `question timed` and the same two words after it.
 
 The items of the manifest's `### 待人類決定` are only listed and never given to an agent. So a question that blocks something
 is never written there.

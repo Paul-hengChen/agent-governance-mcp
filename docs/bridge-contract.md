@@ -178,7 +178,7 @@ outside agc reads that file. agc itself sends nothing.
 {"v":1,"seq":1,"at":"2026-12-27T13:20:05Z","type":"run-started","kind":"progress","text":"run started — record docs/discussions/2026-12-27-login.md, target main","record":"docs/discussions/2026-12-27-login.md","target":"main"}
 {"v":1,"seq":2,"at":"2026-12-27T13:20:31Z","type":"integrator-opened","kind":"progress","text":"opened integrator — wave 1, window 4711","wave":1,"window":"4711"}
 {"v":1,"seq":3,"at":"2026-12-27T14:00:12Z","type":"alive","kind":"alive","text":"conductor alive — step integrator-open, wave 1","step":"integrator-open","wave":1}
-{"v":1,"seq":4,"at":"2026-12-27T14:00:12Z","type":"question","kind":"timed-question","text":"Which port should the server use?\n\nThe ticket names none.","mail":3,"window":"4711","deadline":"2026-12-27T14:30:00Z"}
+{"v":1,"seq":4,"at":"2026-12-27T14:00:12Z","type":"question","kind":"timed-question","text":"Which port should the server use?\n\nThe ticket names none.","mail":3,"window":"4711","asked":"2026-12-27T14:00:00Z","manifest":"specs/fanout-e745.md","ticket":"E745","deadline":"2026-12-27T14:30:00Z"}
 ```
 
 ### The fourteen types
@@ -194,8 +194,8 @@ repository.
 | `wave-closed` | `progress` | a wave is done and its integrator's window is closed | `wave`, `manifest`, `prs` (array of numbers: the wave's pull requests) |
 | `conductor-opened` | `progress` | a fresh conductor has taken over | `window` |
 | `run-ended` | `progress` when every wave is done, `human-only` when lanes still wait | the run ends | `manifest`; `waiting`, an array with one `{ "lane": string, "why": array of strings }` for each waiting lane, empty when every wave is done |
-| `question` | `timed-question` or `human-only` | `check` finds a question of the integrator that the file does not hold yet; `text` is the whole question | `mail` (number), `window`, and `deadline` on a `timed-question` |
-| `list` | `human-only`, or `progress` when nothing waits | the conductor has shown the human its list of rulings and open questions; `text` is the whole list | `manifest` |
+| `question` | `timed-question` or `human-only` | `check` finds a question of the integrator that the file does not hold yet; `text` is the whole question | `mail` (number), `window`, `asked`, `manifest`, `ticket` or `topic`, and `deadline` on a `timed-question` |
+| `list` | `human-only`, or `progress` when nothing waits | the conductor has shown the human its list of rulings and open questions; `text` is the whole list | `manifest`; `rulings`, an array of numbers; `checks`, an array with one `{ "ticket": string, "scenarios": array of strings }` for each ticket with a check that waits |
 | `close-window-by-hand` | `human-only` | the earlier conductor's window is the human's to close | none |
 | `integrator-gone` | `problem` | `check` finds that the integrator's window no longer exists | `wave`, `window` |
 | `window-not-closed` | `problem` | a window that the script closes stays open | `window`; `of`, `"integrator"` or `"conductor"` |
@@ -206,10 +206,20 @@ repository.
 
 - **`mail` names a question.** A question is written once in a file, however often the conductor prints it. A
   question that the integrator asks again is a new mail with a line of its own.
+- **`asked`** is the time of the mail, written like `at`. It is left out when that time cannot be read.
+- **`manifest`, `ticket` and `topic` of a question** come from the words `manifest=`, `ticket=` and `topic=` in the
+  subject of the integrator's mail. The integrator writes them in unattended mode. `ticket` is the id of the ticket
+  that the question is about; `topic` names what any other question is about. A line has `ticket` or `topic`, never
+  both. A field whose word is missing is left out, and so is one whose word does not fit, such as a manifest outside the
+  repository; the line is written all the same.
 - **`deadline`** is written like `at`: the time of the integrator's mail plus `unattendedAfterMinutes`. A question is a
-  `timed-question` when that key is set and the integrator's mail has the word `timed` in its subject. A
-  `timed-question` has no `deadline` when the time of its mail cannot be read.
+  `timed-question` when that key is set and the subject of the integrator's mail has the word `timed` in front of
+  `topic=`; inside a topic the word does not count. A `timed-question` has no `deadline` when the time of its mail
+  cannot be read.
 - **`list`** comes from runs in unattended mode: only there does a conductor run its list.
+- **`rulings`** holds the numbers of the agent's rulings that are neither ratified nor overturned, in rising order.
+- **`checks`** holds, for each ticket, the scenarios that a person still has to check, in the order of the list. Both
+  arrays are always there; each is empty when the list shows none.
 
 ### When the file starts over
 
