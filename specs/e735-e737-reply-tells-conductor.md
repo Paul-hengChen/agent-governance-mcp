@@ -4,7 +4,7 @@
 
 Ticket: docs/tickets/E737.md
 
-S1, S2, S3, S4, S5, S6, S7, S8
+S1, S2, S3, S4, S5, S6, S7, S8, S9, S10
 
 | scenario | tested by | built by |
 |---|---|---|
@@ -14,6 +14,7 @@ S1, S2, S3, S4, S5, S6, S7, S8
 | S6 | `command` | T-E737-05 |
 | S7 | `command` | T-E737-06 |
 | S8 | `command` | T-E737-06, T-E737-07 |
+| S9, S10 (added during build) | T-E737-02 | T-E737-04 |
 
 ## Copy / Strings
 
@@ -25,6 +26,7 @@ S1, S2, S3, S4, S5, S6, S7, S8
 | not-opened | `conductor not opened — <why>; open a conductor session by hand` | ticket E737, Context, the table of cases (the sentence exists today) |
 | why-window | `conductor window <id>: <why>` | ticket E737, scenario S4 (the sentence exists today) |
 | being-opened | `conductor being opened — it takes this reply too` | ticket E737, Context, *Two replies close together* |
+| state-not-written | `conductor: state not written — <why>` | ticket E737, scenario S9 |
 | event-type | `conductor-told` | ticket E737, Context, the table of cases |
 | note-file | `agc-conductor-replies.json` | ticket E737, Context, *Two replies close together* |
 

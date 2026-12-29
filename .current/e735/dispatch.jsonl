@@ -25,3 +25,5 @@
 {"ts":"2026-12-29T12:40:59.732Z","feature":"e736-reply-command","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-29T12:49:46.693Z","feature":"e736-reply-command","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-29T12:54:27.958Z","feature":"e735-e737-reply-tells-conductor","agent_id":"pm","dispatch_mechanism":"task","dispatch_mechanism_tier":"sonnet"}
+{"ts":"2026-12-29T12:55:32.373Z","feature":"e735-e737-reply-tells-conductor","agent_id":"pm","dispatch_mechanism":"inline","dispatch_mechanism_tier":"sonnet"}
+{"ts":"2026-12-29T12:59:37.738Z","feature":"e735-e737-reply-tells-conductor","agent_id":"architect","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
