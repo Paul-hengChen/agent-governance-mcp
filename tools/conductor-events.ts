@@ -13,6 +13,8 @@ const HOME_MARK = "~";
 
 export interface RunStart { window: string; by?: string }
 export type RunStarted = { type: "run-started"; kind: "progress"; text: string; record: string; target: string } & Partial<RunStart>;
+export interface QuestionSubject { manifest?: string; ticket?: string; topic?: string }
+export interface ListWaiting { rulings: number[]; checks: { ticket: string; scenarios: string[] }[] }
 
 export type RefusedCommand = "state" | "open" | "close" | "wake" | "wave-done" | "check";
 
@@ -22,8 +24,8 @@ export type ConductorEvent =
   | { type: "wave-closed"; kind: "progress"; text: string; wave: number; manifest: string; prs: number[] }
   | { type: "conductor-opened"; kind: "progress"; text: string; window: string }
   | { type: "run-ended"; kind: "progress" | "human-only"; text: string; manifest: string; waiting: { lane: string; why: string[] }[] }
-  | { type: "question"; kind: "timed-question" | "human-only"; text: string; mail: number; window: string; deadline?: string }
-  | { type: "list"; kind: "human-only" | "progress"; text: string; manifest: string }
+  | ({ type: "question"; kind: "timed-question" | "human-only"; text: string; mail: number; window: string; asked?: string; deadline?: string } & QuestionSubject)
+  | ({ type: "list"; kind: "human-only" | "progress"; text: string; manifest: string } & Partial<ListWaiting>)
   | { type: "close-window-by-hand"; kind: "human-only"; text: string }
   | { type: "integrator-gone"; kind: "problem"; text: string; wave: number; window: string }
   | { type: "window-not-closed"; kind: "problem"; text: string; window: string; of: "integrator" | "conductor" }

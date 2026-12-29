@@ -12,6 +12,18 @@ export type RunStarted = {
     record: string;
     target: string;
 } & Partial<RunStart>;
+export interface QuestionSubject {
+    manifest?: string;
+    ticket?: string;
+    topic?: string;
+}
+export interface ListWaiting {
+    rulings: number[];
+    checks: {
+        ticket: string;
+        scenarios: string[];
+    }[];
+}
 export type RefusedCommand = "state" | "open" | "close" | "wake" | "wave-done" | "check";
 export type ConductorEvent = RunStarted | {
     type: "integrator-opened";
@@ -41,19 +53,20 @@ export type ConductorEvent = RunStarted | {
         lane: string;
         why: string[];
     }[];
-} | {
+} | ({
     type: "question";
     kind: "timed-question" | "human-only";
     text: string;
     mail: number;
     window: string;
+    asked?: string;
     deadline?: string;
-} | {
+} & QuestionSubject) | ({
     type: "list";
     kind: "human-only" | "progress";
     text: string;
     manifest: string;
-} | {
+} & Partial<ListWaiting>) | {
     type: "close-window-by-hand";
     kind: "human-only";
     text: string;
