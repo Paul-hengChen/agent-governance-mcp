@@ -58,9 +58,10 @@ How the file is read:
 | `launchOptions` | object | the lane launcher, the conductor |
 | `waveDoneAt` | `"merged"` or `"pr-open"` | the lane launcher, the conductor, the integrator |
 | `prHost` | `"github"`, `"azure-devops"` or `"none"` | `agc init`, `agc pr-host`, the conductor, the integrator, spec-workshop, the coordinator |
-| `prAutoMerge` | boolean | the integrator, spec-workshop, the coordinator, the conductor (`open`) |
+| `prAutoMerge` | boolean | the integrator, spec-workshop, the coordinator, the conductor (`open`, `reply`) |
 | `unattendedAfterMinutes` | positive integer | the lane launcher, the conductor, the integrator |
 | `conductorEvents` | boolean | the conductor |
+| `conductorAnswers` | boolean | the conductor |
 | `architectureMap` | string (path) | the `spec-workshop`, `ticket-reviewer` and `pm` prompts and `tw_switch_role` for `pm`, `spec-workshop` and `ticket-reviewer` |
 | `roleGuides` | object (role name to path) | the `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` prompts and `tw_switch_role` for `sr-engineer`, `qa-engineer`, `code-reviewer`, `pm` and `architect` |
 
@@ -520,7 +521,7 @@ Semantics:
 - **Optional.** A JSON boolean, `true` or `false`. Any other value (the string `"false"` included) is dropped silently and reads as no key; it is never an error.
 - **Acts only under `waveDoneAt` `"merged"`.** Under `"pr-open"` the integrator arms nothing, whatever the key says. spec-workshop does not read `waveDoneAt`.
 - **Recording it.** `agc init --pr-auto-merge=true|false` writes the key (overwriting an earlier value) and prints `agc init — prAutoMerge <value> recorded`. Any other value exits 2 and writes nothing. Running `agc init` again without the flag keeps the key as it is and prints nothing about it.
-- **Who reads it.** The integrator, spec-workshop and the coordinator, from the primary checkout's `.current/.config.json`. The coordinator treats the key as spec-workshop does, on the pull request of its `docs/*` bookkeeping branch: it arms auto-merge unless the key is `false`. `conductor.mjs open` reads it too, only to warn you when `unattendedAfterMinutes` is set and merges wait for a person.
+- **Who reads it.** The integrator, spec-workshop and the coordinator, from the primary checkout's `.current/.config.json`. The coordinator treats the key as spec-workshop does, on the pull request of its `docs/*` bookkeeping branch: it arms auto-merge unless the key is `false`. `conductor.mjs open` reads it too, only to warn you when `unattendedAfterMinutes` is set and merges wait for a person. `conductor.mjs reply` is refused unless the key is `true` ([`conductorAnswers`](#conductoranswers--answers-from-a-program-outside-agc-optional)).
 
 ### `unattendedAfterMinutes` — how long a question waits for you in a fan-out (optional)
 
@@ -568,6 +569,34 @@ Semantics:
 - **A line that cannot be written stops nothing.** The command prints `conductor: event not written — <why>` on standard error, and does and prints everything else as it does without the key.
 - **Who reads it.** Only the conductor's script, at each command, from the primary checkout's `.current/.config.json`, also when `artifacts` is not `"local"`.
 - **The format** of the file, when each line is written and how a program reads it are in [docs/bridge-contract.md](bridge-contract.md).
+
+### `conductorAnswers` — answers from a program outside agc (optional)
+
+Lets a program outside agc, for example one that is connected to a chat program, pass on the choice you made there. The program calls `agc conductor reply`, and agc stores the choice as your answer.
+
+```json
+{
+  "unattendedAfterMinutes": 30,
+  "prAutoMerge": true,
+  "conductorEvents": true,
+  "conductorAnswers": true
+}
+```
+
+| Value | `agc conductor reply` |
+|---|---|
+| `true` | stores the choice, when unattended mode and `conductorEvents` are on too |
+| absent, or any other value | is refused and stores nothing |
+
+Semantics:
+
+- **Optional.** Only `true` switches it on. Any other value (`false`, `1`, the string `"true"`) leaves it off; it is never an error. `agc init` never writes the key.
+- **What it needs.** The command also needs unattended mode, that is `unattendedAfterMinutes` set, `prAutoMerge` `true` and `waveDoneAt` `merged` (the default), and `conductorEvents` `true`. When one of them is missing, the command is refused and says which.
+- **What it takes.** A choice, never words of your own: an option of a question, the option that a question recommends, the ratification of an agent's rulings, the overturn of one, or that a check by a person passed. An answer in your own words is given at the machine.
+- **Who may answer.** agc checks nobody. The program decides who may answer, and a reply by this command counts as your own answer.
+- **It is no security boundary.** The key holds back a program that keeps to the contract. Any program on the machine can call `conductor.mjs answer`, which does not look at the key.
+- **Who reads it.** Only the conductor's script, at `reply`, from the primary checkout's `.current/.config.json`, also when the command runs in a lane's worktree.
+- **The command**, its results and its reasons are in [docs/bridge-contract.md](bridge-contract.md#answering-from-your-program).
 
 ### `architectureMap` — architecture map index for spec-workshop, ticket-reviewer and pm (optional)
 
