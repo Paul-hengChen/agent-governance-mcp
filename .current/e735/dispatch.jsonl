@@ -33,3 +33,6 @@
 {"ts":"2026-12-29T13:09:57.256Z","feature":"e735-e737-reply-tells-conductor","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-29T13:13:40.284Z","feature":"e735-e737-reply-tells-conductor","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-29T13:18:23.936Z","feature":"e735-e737-reply-tells-conductor","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-29T13:18:53.708Z","feature":"e735-e737-reply-tells-conductor","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-29T13:19:03.727Z","feature":"e735-e737-reply-tells-conductor","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-29T13:32:27.012Z","feature":"e735-e737-reply-tells-conductor","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
