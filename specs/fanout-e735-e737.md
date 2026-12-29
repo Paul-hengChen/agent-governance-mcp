@@ -2,7 +2,7 @@
 base: 67489c23    integration branch: integ/e735-e737
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E735、E736、E737，一條 lane 依序做）派工中；沒有後續波次。**
+**狀態：已結案 2026-12-29。第 1 波（E735、E736、E737）經 `integ/e735-e737` 合進 `main`，三張票都是 `done`，尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-29-answers-in-the-chat-program.md」，2026-12-29）。票面以 `docs/tickets/E735.md`、`E736.md`、`E737.md` 與該討論紀錄的 B1、Q1–Q8、*Settled while cutting* 1–27 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單。
 
@@ -67,6 +67,31 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e735：`pm=sonnet`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 67489c2
+- 目標分支對 origin：一致
+- git status：1 項：?? docs/drafts/
+- worktree：primary（main ← integ/e735-e737 @ 2b52a08）
+- lane-status：primary（main ← integ/e735-e737 @ 2b52a08）release-cd-v6.5.0／PASS／code-reviewer，hop 4，commits 0，dirty
+### 已結案
+- 第 1 波：E735、E736、E737 由一條 lane 依序做完，經 `integ/e735-e737` 合併，沒有新發現要開票。lane merge `848c81ae`；lane CI run 52531724218 與整合層 CI run 52532767939 都綠。
+- lane 紀錄在 `.current/history/2026-12/e735/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 三張票都在審查第 1 輪通過。開工後追加的情境：E735 S8、S9，E736 S22，E737 S9、S10。沒有更新基準的列。
+- 做的角色自己決定的事寫在票檔的 `## Decisions made during the work`：通知整合者的信寄不出去時 `reply` 仍是 exit 0，加一行 stderr；兩個 `reply` 同時對活著的調節器視窗打字時，兩段文字可能接成一行，接受。
+- code-reviewer 的意見（不開票）：一則 recommended——`docs/config.md` 的 `launchOptions` 表，conductor 那一列沒寫 `reply` 開的調節器（同一節的內文有寫）；四則 optional——信件時間寫了該月沒有的日子時，會讀成後面的日期（本來就這樣）；`list` 會拿掉一題主題是 `reply #<n>` 的未答問題，只要較晚的人類回覆內文提到同一個 `reply #<n>`；合約文件說 `run-ended` 之後還可能有事件時，只舉了一種結束方式；`reply` 開失敗的視窗關不掉時，不另外說明它還開著。
+- lane 裡有一次用帶變數路徑的 `rm -r` 刪自己的暫存目錄，違反憲法 §6；據回報沒有刪到別的東西，後面的 session 已提醒。
+- 調節器與整合者的新規則寫在 `docs/unattended-mode.md`，合併後開的 session 才會讀到；`conductor.mjs` 的新指令合併後就生效。
+### 待人類決定
+- 什麼時候發版：E735、E736、E737 都是 `done`、還沒發版，沒有待人工驗收的票。
+- E737 只用測試的視窗替身驗過，沒有在真的 iTerm2 或 tmux 上試過。整合者的建議：接上聊天程式之前，先在一個拋棄式的 repo 對真的視窗試一次 `reply`。
+- 上面兩則意見要不要處理：`docs/config.md` 表格那一句，和 `list` 可能漏列一題未答的問題。整合者的建議：下一次改這兩個檔的票順手帶上，不單獨開票。
+- 前面的清單留下的題目還在：issue #535、#537、#539 要不要結案；發版 dry run 要不要改用只能讀的 token；`docs/drafts/release-rehearsal-6.4.0` 要不要刪。
+- 這次執行沒有把任何 pull request 當成人類的回答，也沒有代理裁決。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -79,3 +104,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-29 | 整合者 | cut 預審：E737（T-E737-01..07，S1–S8，lane commit `c0bf9420`）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；走 architect；E736 已 `done`（lane commit `1eb1756d`，第 1 輪通過，追加 S22：通知整合者的信寄不出去時回覆照存、exit 0） | e735 to-integrator#6、#7、#8（架構沒有 Open Questions，追加 S9、S10，`close`） |
 | 2026-12-29 | 整合者 | lane 驗證：e735 @ `bd5e8008`，CI run 52531724218 綠，`fanout check` 79 檔 0 out of bounds，26 個 task 的 PASS 證據相符（三張票都在第 1 輪通過，全套依序 5565、5582、5589 全過），票檔只動 lane 可以改的部分、追加情境 E735 S8、S9，E736 S22，E737 S9、S10；十一個指令情境 exit 0，沒有新發現；一則 recommended、四則 optional 意見不開票，列在接手步驟 | e735 to-integrator#9 |
 | 2026-12-29 | 整合者 | 合併第 1 波：e735 `848c81ae`，沒有衝突，merge-invariants PASS；合併後 build 與 `npm run agent-map` 無差異，audit、`check:dist`、`check:agent-map`、`check:no-comments`、`check:bookkeeping`、`check:tickets`、`check:md-tables`、`agc check` exit 0，十一個指令情境 exit 0；合併前沒有新的人類回答，`cap` 0／10 | 本整合者 session |
+| 2026-12-29 | 整合者 | 收尾第 1 波並結案：整合層 CI run 52532767939 綠（e5d7401b）；e735 `finish --shipped`，視窗、worktree、branch、信箱都已移除，沒有配號；roll-up：26 task，三張票的 hop 都是 5，審查退回 0 次，都在上限內；沒有代理裁決，沒有把任何 pull request 當成人類的回答，`cap` 0／10 | 本整合者 session |
