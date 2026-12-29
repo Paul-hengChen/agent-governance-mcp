@@ -321,6 +321,10 @@ function loadConfigEntry(workspacePath) {
     if (typeof conductorEvents === "boolean") {
         result.conductorEvents = conductorEvents;
     }
+    const conductorAnswers = migration.payload.conductorAnswers;
+    if (typeof conductorAnswers === "boolean") {
+        result.conductorAnswers = conductorAnswers;
+    }
     const roleGuides = parseRoleGuides(migration.payload.roleGuides);
     if (roleGuides !== null) {
         result.roleGuides = roleGuides;

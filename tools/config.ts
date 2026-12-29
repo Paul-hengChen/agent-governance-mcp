@@ -41,6 +41,7 @@ export interface WorkspaceConfig {
   prHost?: PrHostSetting;
   prAutoMerge?: boolean;
   conductorEvents?: boolean;
+  conductorAnswers?: boolean;
   architectureMap?: string;
   roleGuides?: Record<string, string>;
 }
@@ -386,6 +387,10 @@ function loadConfigEntry(workspacePath: string): ConfigCacheEntry {
   const conductorEvents = migration.payload.conductorEvents;
   if (typeof conductorEvents === "boolean") {
     result.conductorEvents = conductorEvents;
+  }
+  const conductorAnswers = migration.payload.conductorAnswers;
+  if (typeof conductorAnswers === "boolean") {
+    result.conductorAnswers = conductorAnswers;
   }
   const roleGuides = parseRoleGuides(migration.payload.roleGuides);
   if (roleGuides !== null) {
