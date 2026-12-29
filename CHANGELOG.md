@@ -17,6 +17,94 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+MINOR release. It ships 4 backlog tickets landed on `main` since v6.4.0. Release gate
+`specs/release-cd-v6.5.0.md`. Semver: MINOR, because the ticket checker reports one more problem,
+`spec-workshop` takes one more step before the ticket review, and a tool call that ends in a thrown
+error is answered with less text; it removes no tool, prompt, role, parameter or gate. No handoff or
+other schema version changes, so nothing is migrated. All three work without a setting, and there
+is no setting to switch one off. The rest of the release is about how this repository checks and
+releases itself. Read *Upgrading* at the end of this entry.
+
+### Added — two checks of a ticket before you approve it (E734)
+
+- The ticket checker, `node <agc install>/scripts/check-tickets.mjs`, reports a scenario that is
+  verified by a test and has a document read, because a test never reads a document. It prints
+  `scenario <id> is verified by a test but reads <documents>; a test never reads a document, verify it by a command`
+  and exits 1, as for every other problem.
+- It looks only at a ticket whose status is `not started`, and only at a scenario whose verification
+  is `automated test` or `test <file> — <title>`. It reports the scenario when a line from the first
+  `When` up to the first `Then` says `is read` or `are read`, and a line before that `Then` names a
+  Markdown file outside the folders content, templates and test/fixtures that exists or that
+  `allowed paths` lists by its name (`docs/ticket-format.md`). A pattern such as `docs/*.md`, or a
+  path behind a placeholder, names no file. The checker looks for the file from the folder it runs
+  in, so run it from the root of the repository.
+- The checker does not tell which of several things is read: a scenario that names a document and
+  has the output of a tool read is reported too. Word its `When` line for what runs.
+- Only the command reports it. The lane launcher, the conductor and the other scripts that read
+  ticket files take such a ticket as they did before.
+- `docs/ticket-format.md` has a new rule, *Every decided case has a scenario*: every case that the
+  prose of a ticket decides has a scenario that fails when the finished change behaves otherwise.
+  An interface detail that the test author may decide is now one that the whole ticket leaves open,
+  not only its scenarios. No program checks the rule.
+- Before the ticket review, `spec-workshop` now dispatches one fresh subagent for each drafted
+  ticket, in the short form too. It reads that ticket and the new rule, and lists the cases that no
+  scenario covers. `spec-workshop` answers each with a scenario, with a corrected sentence or with
+  the reason why it needs none, asks you when a case needs a new decision, and writes the count and
+  the answers into the discussion record. On a host without subagents it goes through the ticket
+  itself (`content/skill-spec-workshop.md`).
+- Each ticket is searched once; text that changes later is not searched again. A ticket that
+  `spec-workshop` writes as a subagent in unattended mode is not searched.
+
+### Changed — a thrown tool error is answered with its message alone (E731)
+
+- When a tool call ends in a thrown error, for example the refusal of a write before
+  `tw_get_state`, the answer is the message of the error. Until now it was the stack: the
+  name of the error, mostly `Error: `, before the message, and after it a line for each frame, most
+  of them with the absolute path of the folder agc is installed in.
+- The server writes `agc tool <name> threw: ` and the stack to its standard error instead, over
+  stdio and over HTTP.
+- `isError` is `true` as before, and the answers to rejected arguments and to an unknown tool did
+  not change.
+
+### Internal
+
+- A dry run of this repository's release workflow now carries the release out up to its push: the
+  version bumps, the build, the suite, the release commit, and the suite once more on that commit.
+  Nothing is pushed, opened or filed (`.github/workflows/release.yml`). For it, the release script
+  has the option `--no-push` for its phase `prepare` (E732).
+- `.claude/skills/agc-release-engineer/SKILL.md` tells how this repository releases, from the
+  preparation on, and `CLAUDE.md` points to it. A new script,
+  `.claude/skills/agc-release-engineer/scripts/check-entry.mjs`, checks the ticket ids and the cited
+  paths of an entry of this change log before it is on `main` (E732).
+- CI has two more steps (`.github/workflows/ci.yml`): `npm run check:dist`, which fails when the
+  built output that git tracks is not the output of the build (`scripts/check-dist.mjs`), and
+  `npm run check:md-tables`, which fails on a malformed table in a tracked document.
+  `CONTRIBUTING.md` describes both (E733).
+- `docs/architecture.md` tells how a thrown error is answered, and `docs/agent-map.md` follows the
+  code (E731, E732, E733, E734).
+
+### Upgrading
+
+- If you have tickets at `not started`, run the ticket checker on them once, from the root of the
+  repository: a ticket that passed until now can have the new problem, and a CI job of yours that
+  runs the checker can fail. Verify the scenario by a command, or reword its `When` line when the
+  test reads no document. Do this only for a ticket that no lane is working on: the scenarios of a
+  ticket at work are never edited.
+- The new problem stops no lane at work. `spec-workshop` and `ticket-reviewer` run the checker
+  before an approval. In unattended mode the integrator runs it on a ticket that was changed or
+  written for a ruling, and a stopped ticket resumes only when the checker passes.
+- `spec-workshop` costs more for each ticket. In this repository a search of one ticket took
+  between 135 and 254 thousand tokens and 6 to 9 minutes.
+- If a program of yours reads the text of a failed tool call: a thrown error no longer begins with
+  `Error: ` or the name of another error, and has no stack. The messages did not change, so one
+  that names a file or a folder of your workspace still does. The stack is in the standard error of
+  the server.
+- No adapter text changed, so the usual steps of an upgrade are enough
+  (`docs/install.md` (context, not changed), *Upgrade / pin a version*).
+- If you keep changed copies of agc's texts in `.current/`, compare them with this version, because
+  a copy keeps the old text. Changed is `content/skill-spec-workshop.md`, in step 5: with an older
+  copy the search before the ticket review does not run.
+
 ## [6.4.0] - 2026-12-28
 
 MINOR release. It ships 4 backlog tickets landed on `main` since v6.3.0. Release gate
