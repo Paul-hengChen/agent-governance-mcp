@@ -137,11 +137,13 @@ function unescapePipes(cell: string): string {
   return cell.replaceAll("\\|", "|");
 }
 
-interface StoredReply { number: number; at: string; rows: string[] }
+interface StoredReply { number: number; at: string; rows: string[]; outside?: true; mail?: number; by?: string }
 
 const isStoredReply = (v: unknown): v is StoredReply =>
   isObj(v) && isCount(v.number) && typeof v.at === "string" && !Number.isNaN(Date.parse(v.at)) &&
-  Array.isArray(v.rows) && v.rows.length > 0 && v.rows.every((r) => typeof r === "string");
+  Array.isArray(v.rows) && v.rows.length > 0 && v.rows.every((r) => typeof r === "string") &&
+  (v.outside === undefined || v.outside === true) && (v.mail === undefined || isCount(v.mail)) &&
+  (v.by === undefined || typeof v.by === "string");
 
 const storeFile = (ctx: UnattendedContext): string =>
   path.join(ctx.mailboxDir, `replies-${encodeURIComponent(ctx.manifestKey)}.jsonl`);
@@ -176,8 +178,10 @@ function replaceFile(file: string, content: string | Buffer, mode?: number): voi
   fs.renameSync(tmp, file);
 }
 
+const replySource = (reply: StoredReply): string => `reply #${reply.number}${reply.outside === true ? "，外部程式" : ""}`;
+
 const replyNumber = (entry: Entry): number | undefined => {
-  const m = entry.decider === HUMAN ? /^reply #(\d+)$/.exec(entry.source) : null;
+  const m = entry.decider === HUMAN ? /^reply #(\d+)(?:，外部程式)?$/.exec(entry.source) : null;
   return m === null ? undefined : Number(m[1]);
 };
 
@@ -205,7 +209,7 @@ function readLedger(ctx: UnattendedContext): Ledger {
   const moved = new Set(table.rows.map(replyNumber).filter((n) => n !== undefined));
   const waiting = replies.filter((r) => !moved.has(r.number)).sort((a, b) => a.number - b.number);
   const stored = waiting.flatMap((r) => r.rows.map((content): Entry =>
-    ({ date: localDay(r.at), decider: HUMAN, content, source: `reply #${r.number}`, stored: true })));
+    ({ date: localDay(r.at), decider: HUMAN, content, source: replySource(r), stored: true })));
   return {
     bytes, text, table, waiting,
     nextNumber: 1 + [...moved, ...replies.map((r) => r.number)].reduce((max, n) => Math.max(max, n), 0),
