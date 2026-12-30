@@ -208,6 +208,11 @@ mirror; nothing is mirrored unless a person asks for it.
 - A ticket file gets at most one tracker item created for it: a mirror item, or, for a ticket cut from
   items, one child item under one of them, chosen by the person who asks for it. The items a ticket was
   cut from (its `source`) are not counted, and a ticket cut from an item gets no mirror item.
+- The title of an item created for a ticket, a mirror item or a child item, is `<id>: <title>`: the ticket's id, a
+  colon, a blank and the ticket's title, for example `E899: Export the report as CSV`. A program that follows the
+  tracker finds the ticket by the id before the first colon, so that part of the title stays as it is. The items a
+  ticket was cut from keep their own titles. No tool renames an item: one that was created with another title keeps
+  it until a person changes it.
 - A ticket file holds tracker item numbers only in its `source` field, never a link; in a public repository
   it holds none. Every other number, and in a public repository the source items too, goes in the tracker map.
 - Before work starts and again before acceptance, a source item's current revision is compared with the
