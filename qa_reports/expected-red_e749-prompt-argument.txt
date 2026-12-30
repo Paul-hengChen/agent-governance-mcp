@@ -1,0 +1,14 @@
+# The server still takes the path of a file for the workspace path.
+test/e749-prompt-argument.test.mjs | S1: the path of a file is not taken for the workspace path, by any prompt and however the path is written
+# The server still takes a relative path that names nothing for the workspace path.
+test/e749-prompt-argument.test.mjs | S2: a path that names nothing and is not written from the root or the home directory is not taken for the workspace path
+# As S1, without CLAUDE_PROJECT_DIR: the fallback to the start folder is not reached.
+test/e749-prompt-argument.test.mjs | S3: without CLAUDE_PROJECT_DIR the path of a file leaves the folder the server was started in as the workspace
+# The paragraph "Never put the second message ..." is still in content/skill-spec-workshop.md.
+test/e749-prompt-argument.test.mjs | S7: the served SOP of spec-workshop does not forbid the second message on the line of the prompt
+# The cap is the new size 17254; the text still has 17418 characters until the paragraph is removed.
+test/context-budget.test.mjs | AC21 (spec-workshop): skill-spec-workshop stripped character count meets ≤ 17254 cap
+# Unchanged file: it compares the cap with the measured size and runs the budget suite, red for the same reason.
+test/e516-spec-workshop-git-grant.test.mjs | S5: The context caps move by the measured amount only — the five caps this ticket moves equal their re-measured size (zero headroom) and the context-budget suite passes
+# Unchanged file: it compares every cap with the measured size, red for the same reason.
+test/e719-context-budget.test.mjs | S12: the context budget is stated in characters — every upper cap is the size measured again, the three lower bounds are 960, 6628 and 7136, and no token is counted

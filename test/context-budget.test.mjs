@@ -311,14 +311,14 @@ test("AC1/AC2: skill-pm stripped character count meets ≤ 20054 cap", () => {
   assert.ok(chars <= 20054, `skill-pm stripped body (${chars} characters) must be ≤ 20054 (its measured size, zero headroom)`);
 });
 
-test("AC21 (spec-workshop): skill-spec-workshop stripped character count meets ≤ 17418 cap", () => {
+test("AC21 (spec-workshop): skill-spec-workshop stripped character count meets ≤ 17254 cap", () => {
   const SKILL_SW = fs.readFileSync(path.join(ROOT, "content", "skill-spec-workshop.md"), "utf-8");
   const body = SKILL_SW.startsWith("---")
     ? SKILL_SW.slice(SKILL_SW.indexOf("---", 3) + 3).trimStart()
     : SKILL_SW;
   const stripped = stripRationale(stripOriginTags(expandSkill(body)));
   const chars = stripped.length;
-  assert.ok(chars <= 17418, `skill-spec-workshop stripped body (${chars} characters) must be ≤ 17418 (its measured size, zero headroom)`);
+  assert.ok(chars <= 17254, `skill-spec-workshop stripped body (${chars} characters) must be ≤ 17254 (its measured size, zero headroom)`);
 });
 
 test("AC1/AC2: skill-sr-engineer stripped character count meets ≤ 7394 cap", () => {
