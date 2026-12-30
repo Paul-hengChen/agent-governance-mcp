@@ -2,7 +2,7 @@
 base: 88637f96    integration branch: integ/e749
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E749）進行中。只有這一波。**
+**狀態：已結案 2026-12-30。第 1 波（E749）經 `integ/e749` 合進 `main`，票是 `done`，尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-30-e737-real-window-trial.md」，2026-12-30）。票面以 `docs/tickets/E749.md` 與該討論紀錄的 Q1–Q4、*Settled while cutting* 1–20 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單；PR #554（E738–E748）依 Q4 先放著，不在本清單。
 
@@ -64,6 +64,30 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e749：`pm=sonnet`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 88637f9
+- 目標分支對 origin：一致
+- git status：1 項：?? docs/drafts/
+- worktree：primary（main ← integ/e749 @ c07e219）
+- lane-status：primary（main ← integ/e749 @ c07e219）release-cd-v6.5.0／PASS／code-reviewer，hop 4，commits 0，dirty
+### 已結案
+- 第 1 波：E749 由一條 lane 做完，經 `integ/e749` 合併，沒有新發現要開票。lane merge `fce2a2a5`；lane CI run 52713038013 與整合層 CI run 52713957557 都綠。
+- lane 紀錄在 `.current/history/2026-12/e749/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 審查第 1 輪通過。開工後追加的情境：S12（從根目錄或 `~` 寫起、檔案系統拒絕查的路徑照舊當成工作區）。沒有更新基準的列。
+- code-reviewer 的意見（不開票）：一則 optional——`index.ts` 的 `startsAtRootOrHome` 重複了 `prompts/build.ts` 對 `~` 寫法的判斷，兩邊目前一致。
+- Windows 的 `~\` 寫法只在程式裡處理，沒有在 Windows 上跑過。
+- 新規則在合併後才啟動的 server 上生效：已經開著的 session 要重開，或重啟它的 MCP server。
+### 待人類決定
+- 什麼時候發版：E735、E736、E737、E749 都是 `done`、還沒發版，沒有待人工驗收的票。
+- PR #554（E738–E748）依 Q4 先放著。本批合併後它在 `docs/backlog.md` 與 `docs/agent-map.md` 有衝突，再談它時要先更新。整合者的建議：談定後由 spec-workshop 處理。
+- 要不要在真的 tmux 視窗上試一次 `reply`：要另外開票。討論紀錄的建議是，把聊天程式那一側搬到 tmux 之前先試。
+- 前一份清單留下的題目還在：`docs/config.md` 的 `launchOptions` 表沒寫 `reply` 開的調節器；`list` 可能漏列一題未答的問題；發版 dry run 要不要改用只能讀的 token。整合者的建議：前兩則由下一張改到這些檔的票順手帶上。
+- 這次執行沒有把任何 pull request 當成人類的回答，也沒有代理裁決。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -73,3 +97,5 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-30 | 整合者 | 派工第 1 波：清單經 PR #556 合進 `main`（merge `88637f96`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，信箱建好、監看 baseline 0）；用 `lane-launch.mjs` 啟動，一條 lane 一張票 | 本整合者 session |
 | 2026-12-30 | 整合者 | cut 預審：E749（T-E749-01..06，S1–S11，lane commit `baf3ce99`）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；不走 architect | e749 to-integrator#1 |
 | 2026-12-30 | 整合者 | lane 驗證：e749 @ `9f3da2e4`，CI run 52713038013 綠，`fanout check` 26 檔 0 out of bounds，6 個 task 的 PASS 證據相符（第 1 輪通過，全套 5596 全過），票檔只動 lane 可以改的部分、追加情境 S12；五個指令情境 exit 0，沒有新發現；一則 optional 意見不開票，列在接手步驟 | e749 to-integrator#2 |
+| 2026-12-30 | 整合者 | 合併第 1 波：e749 `fce2a2a5`，沒有衝突，merge-invariants PASS；合併後 build 與 `npm run agent-map` 無差異，audit、`check:dist`、`check:agent-map`、`check:no-comments`、`check:bookkeeping`、`check:md-tables`、`check-tickets`、`agc check` exit 0，五個指令情境 exit 0；合併前沒有新的人類回答，`cap` 0／10 | 本整合者 session |
+| 2026-12-30 | 整合者 | 收尾第 1 波並結案：整合層 CI run 52713957557 綠（`6cdccc76`）；e749 `finish --shipped`，視窗、worktree、branch、信箱都已移除，沒有配號；roll-up：6 task，hop 4，審查退回 0 次，都在上限內；沒有代理裁決，沒有把任何 pull request 當成人類的回答，`cap` 0／10 | 本整合者 session |
