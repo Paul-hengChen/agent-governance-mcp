@@ -1,14 +1,14 @@
 # Fan-out: E749（prompt 的參數與 `list` 行的種類）
-base: d9bd5469    integration branch: integ/e749
+base: 88637f96    integration branch: integ/e749
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E749）待派工。只有這一波。**
+**狀態：第 1 波（E749）進行中。只有這一波。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-30-e737-real-window-trial.md」，2026-12-30）。票面以 `docs/tickets/E749.md` 與該討論紀錄的 Q1–Q4、*Settled while cutting* 1–20 為準、不重開。一波一個 PR 合進 `main`。發版不在本清單；PR #554（E738–E748）依 Q4 先放著，不在本清單。
 
 ## 派工前核對（整合者，2026-12-30）
 
-- `main` = `origin/main` = `d9bd5469`（PR #555）；該 sha 的 CI run 52706850440 在寫本清單時還在跑，派工前要看到綠。`git status` 只有未追蹤的 `docs/drafts/`（人類的草稿，不 commit）；`git worktree list` 只有 primary；`../agent-governance-mcp-lanes/_mailbox` 是空的；開著的 PR 只有草稿 #554。`target` 取自 `agc-conductor.json` 的 `main`。
+- `main` = `origin/main` = `d9bd5469`（PR #555）；該 sha 的 CI run 52706850440 綠。`git status` 只有未追蹤的 `docs/drafts/`（人類的草稿，不 commit）；`git worktree list` 只有 primary；`../agent-governance-mcp-lanes/_mailbox` 是空的；開著的 PR 只有草稿 #554。`target` 取自 `agc-conductor.json` 的 `main`。
 - primary handoff 停在 `release-cd-v6.5.0`（PASS）；drift：任務清單比 handoff 多 6 個舊 release task，和前一份清單記的相同，與本票無關，不 sync。無人值守模式的四個條件都成立（`unattendedAfterMinutes` = `30`、`prAutoMerge` = `true`、`waveDoneAt` 是預設的 `merged`、由調節器執行）。
 - 已結案清單 `specs/fanout-e735-e737.md` 與本清單同一 commit 刪除。它的回覆庫還有三則沒搬進清單的人類回覆，都已做完：E737 實機試跑（就是本討論紀錄）、刪 `docs/drafts/release-rehearsal-6.4.0`（已不在）、issue #535、#537、#539 結案（查過，都是 CLOSED）。
 - 票檔：`status` 是 `not started`、`needs device or person` 是 `no`、沒有 `source`（不寫 tracker）、沒有 `design`；`check-tickets` 11 個情境 0 問題。允許路徑裡既有的檔案都在；要新建的只有 `test/e749-*.test.mjs`。票引用的行號以 `84aabc0b` 為準，從那裡到 base 只多了這次切票的四個文件，程式與測試沒有變；其中 `docs/agent-map.md` 只在裁決索引多一行。
@@ -70,3 +70,6 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-30 | 人類 | 核准票檔 E749、波次表（一波一張）、裁決 Q1–Q3 與 *Settled while cutting* 的 20 點；Q4：這批先核准先合併，PR #554 先放著 | `docs/discussions/2026-12-30-e737-real-window-trial.md`（`## Approval`，spec-workshop 核准），commit `626f855a` |
 | 2026-12-30 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單，`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e735-e737.md` | 本整合者 session |
+| 2026-12-30 | 整合者 | 派工第 1 波：清單經 PR #556 合進 `main`（merge `88637f96`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，信箱建好、監看 baseline 0）；用 `lane-launch.mjs` 啟動，一條 lane 一張票 | 本整合者 session |
+| 2026-12-30 | 整合者 | cut 預審：E749（T-E749-01..06，S1–S11，lane commit `baf3ce99`）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；不走 architect | e749 to-integrator#1 |
+| 2026-12-30 | 整合者 | lane 驗證：e749 @ `9f3da2e4`，CI run 52713038013 綠，`fanout check` 26 檔 0 out of bounds，6 個 task 的 PASS 證據相符（第 1 輪通過，全套 5596 全過），票檔只動 lane 可以改的部分、追加情境 S12；五個指令情境 exit 0，沒有新發現；一則 optional 意見不開票，列在接手步驟 | e749 to-integrator#2 |
