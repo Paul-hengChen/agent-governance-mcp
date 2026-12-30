@@ -14,12 +14,28 @@ export { normalizeWorkspacePath };
 export function looksLikePath(s) {
     return /[/\\]/.test(s) || s.startsWith(".") || s.startsWith("~");
 }
+function startsAtRootOrHome(s) {
+    return (path.isAbsolute(s) ||
+        s === "~" ||
+        s.startsWith("~/") ||
+        (process.platform === "win32" && s.startsWith("~\\")));
+}
+function isWorkspaceArgument(s) {
+    if (!looksLikePath(s))
+        return false;
+    try {
+        return fs.statSync(normalizeWorkspacePath(s)).isDirectory();
+    }
+    catch {
+        return startsAtRootOrHome(s);
+    }
+}
 export function resolveWorkspacePath(args) {
     let resolved;
     let source;
     if (typeof args?.workspace_path === "string" &&
         args.workspace_path &&
-        looksLikePath(args.workspace_path)) {
+        isWorkspaceArgument(args.workspace_path)) {
         resolved = args.workspace_path;
         source = "workspace_path arg";
     }
