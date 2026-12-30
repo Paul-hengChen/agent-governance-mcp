@@ -1,8 +1,8 @@
 # Fan-out: E750（由票號查出核准紀錄的 `record-of`）
-base: 1236389d    integration branch: integ/e750
+base: 4d2a6521    integration branch: integ/e750
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E750）待派工。只有這一波。**
+**狀態：第 1 波（E750）執行中。只有這一波。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-30-ticket-assigned-in-the-tracker.md」，2026-12-30）。票面以 `docs/tickets/E750.md` 與該討論紀錄的 Q1–Q8、*Settled while cutting* 1–16 為準、不重開。一波一個 PR 合進 `main`。發版、合併後用聊天程式試跑（Q8）與 PR #554（E738–E748）都不在本清單。
 
@@ -72,3 +72,6 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2026-12-30 | 人類 | 核准票檔 E750、波次表（一波一張）、裁決 Q1–Q8 與 *Settled while cutting* 的 16 點 | `docs/discussions/2026-12-30-ticket-assigned-in-the-tracker.md`（`## Approval`，spec-workshop 核准），commit `f75abbf7` |
 | 2026-12-30 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單，`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e749.md` | 本整合者 session |
+| 2026-12-30 | 整合者 | 派工第 1 波：清單經 PR #559 合進 `main`（merge `4d2a6521`），`base:` 改為該 sha；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在或標明新建，完成定義每列有票，信箱建好、監看 baseline 0）；用 `lane-launch.mjs` 啟動，一條 lane 一張票 | 本整合者 session |
+| 2026-12-30 | 整合者 | cut 預審：E750（T-E750-01..05，S1–S20，lane commit `7b34b08f`）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；不走 architect | e750 to-integrator#1 |
+| 2026-12-30 | 整合者 | lane 驗證：e750 @ `c95e5231`，CI run 52775220933 綠，`fanout check` 25 檔 0 out of bounds，5 個 task 的 PASS 證據相符（第 2 輪通過，全套 5615 全過），票檔只動 lane 可以改的部分、追加情境 S21–S25；沒有新發現；recommended 與 optional 意見不開票，列在接手步驟 | e750 to-integrator#2 |
