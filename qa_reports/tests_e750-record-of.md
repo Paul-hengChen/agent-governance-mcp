@@ -30,7 +30,7 @@ Test-file placement: the dispatch brief pre-authorizes new files `test/e750-*.te
 | S18 | none: `command` scenario, the judge runs the command of the ticket | — |
 | S20 | none: `command` scenario, the judge runs the command of the ticket | — |
 
-S21 to S23 are cases that the Context decides and no scenario covers. They are not in the ticket yet, see *Ticket lines not written*.
+S21 to S23 are cases that the Context decides and no scenario covers. They are in the ticket under `## Added during build`.
 
 The parts of the tests that need the command have never run green, because nothing builds it yet. The fixtures were checked with the assertions on the answer of `record-of` switched off in a scratch copy: every other assertion held for each test but S21, which needs the calls of git of the built command. Among them are that `start` is refused for the named reason in each of the six states of S19, and that `start` takes the record of S22.
 
@@ -75,51 +75,6 @@ None decided here: the ticket gives every name, line and order.
 - `test/e726-conductor-start.test.mjs` | S9: start takes only a path of letters, digits, dot, underscore, hyphen and slash and a label of that kind, and answers anything else with one line and exit 2 before it does anything: the test compares a printed usage line with the copy in the fixture, which names `record-of` before the script does
 - `test/e736-reply.test.mjs` | S13: reply answers a wrong command line with the usage line or one sentence and exit 2, before it reads anything: the test compares a printed usage line with the copy in the fixture, which names `record-of` before the script does
 
-## Ticket lines not written
+## Ticket lines written
 
-The dispatch brief does not list `docs/tickets/E750.md` among the files this role may change, so the ticket is unchanged. These lines are due there.
-
-Replace `Verification: automated test`:
-
-- S1: `- Verification: test test/e750-record-of.test.mjs — S1: record-of names the one approved record that holds the ticket and every ticket of its wave table, in the order of the table, each with its wave and status`
-- S2: `- Verification: test test/e750-record-of.test.mjs — S2: record-of reads the ticket files and the records on origin's default branch and not in the checkout, which stays as it is`
-- S3: `- Verification: test test/e750-record-of.test.mjs — S3: record-of opens no window, sends no key and writes none of the conductor's files, whether it finds the record or answers not ready`
-- S4: `- Verification: test test/e750-record-of.test.mjs — S4: record-of answers not ready for a ticket without a file, also when a record names it or its id begins with a hyphen`
-- S5: ``- Verification: test test/e750-record-of.test.mjs — S5: record-of names no record for a ticket that is not `not started` and gives the status as the file has it``
-- S6: `- Verification: test test/e750-record-of.test.mjs — S6: a file that names the ticket and is no approved record of it is not found`
-- S7: `- Verification: test test/e750-record-of.test.mjs — S7: with several approved records of the ticket record-of names each of them with its tickets, in the order of their paths, and chooses none`
-- S8: `- Verification: test test/e750-record-of.test.mjs — S8: record-of answers a wrong command line with the usage line, and an id of another form with one sentence, with exit 2 and before it runs git`
-- S9: `- Verification: test test/e750-record-of.test.mjs — S9: record-of says when it is outside a repository and when origin does not answer, and takes main where origin names no default branch`
-- S10: `- Verification: test test/e750-record-of.test.mjs — S10: with local knowledge files record-of reads the tickets and the records in the working tree, without the files that git ignores, and with local artifacts alone it reads the target branch`
-- S11: `- Verification: test test/e750-record-of.test.mjs — S11: record-of finds the ticket's file by its id field in the configured ticket directory, takes ids of any script, and hands no id to git`
-- S12: `- Verification: test test/e750-record-of.test.mjs — S12: record-of prints one line for each item, with one blank for a line break, <primary> for the primary checkout's path and ~ for the home directory`
-- S13: `- Verification: test test/e750-record-of.test.mjs — S13: a fetch that throws is one not-ready line with the error's text and its paths marked, and no exception leaves record-of`
-- S19: `- Verification: test test/e750-record-of.test.mjs — S19: in every state in which start answers not ready for the ticket's record, record-of still names it with the same lines and changes nothing`
-
-Append under `## Added during build`:
-
-````markdown
-### S21 — An unexpected error at a later call of git
-
-- Given an approved record holds the ticket `T1`, which is `not started`, and one call of git, from the look for the target branch on, throws an error whose text holds the path of the primary checkout and a line break
-- When `record-of --ticket T1` runs, once for each of these calls
-- Then each prints one `not ready — ` line with the error's text on one line and `<primary>` in the place of the path, names no record and exits 1
-- Verification: test test/e750-record-of.test.mjs — S21: an unexpected error at any call of git from the look for the target branch on is one not-ready line, exit 1 and no record
-- Added: the test author, 2026-12-30, the Context says that an error the command does not expect is one line and exit 1, and S13 covers only the call that fetches
-
-### S22 — A record in any form that `start` takes
-
-- Given an approved record of the ticket `T1` at `文件/討論-01.md`, with CRLF line ends and a wave table without blanks around its cells, on the target branch, or untracked in the primary checkout under `"knowledge": "local"`, and git settings of the person that change what git prints or how it searches (`color.ui`, `core.quotePath`, `grep.*`, `status.showUntrackedFiles`)
-- When `record-of --ticket T1` runs
-- Then it exits 0 and names the record by the path that `start` takes, and a `start` with that path opens a run
-- Verification: test test/e750-record-of.test.mjs — S22: record-of finds a record that start takes whatever script its path is in, with CRLF line ends and a wave table without blanks, and under a person's own git settings
-- Added: the test author, 2026-12-30, the Context counts every record that `start` takes and reads without a fault, and no scenario has one in another script, with CRLF line ends or under such settings
-
-### S23 — Local knowledge files: a tracked record that is gone from the working tree
-
-- Given `"knowledge": "local"` and two tracked records of the ticket `T1`, one of which is deleted in the working tree only
-- When `record-of --ticket T1` runs, and again after the second is deleted too
-- Then the first call exits 0 and names the record that is left, and the second exits 1 with the reason `no approved record holds ticket T1`
-- Verification: test test/e750-record-of.test.mjs — S23: with local knowledge files a tracked record that is gone from the working tree is none
-- Added: the test author, 2026-12-30, the Context says that under `"knowledge": "local"` the records are read as they are in the working tree, and no scenario has a tracked file that is gone from it
-````
+The `Verification:` lines of S1 to S13 and S19 in `docs/tickets/E750.md` name their tests, and S21 to S23 stand there under `## Added during build`. No other line of the ticket changed.
