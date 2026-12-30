@@ -2,7 +2,7 @@
 base: 4d2a6521    integration branch: integ/e750
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E750）執行中。只有這一波。**
+**狀態：已結案 2026-12-30。第 1 波（E750）經 `integ/e750` 合進 `main`，票是 `done`，尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2026-12-30-ticket-assigned-in-the-tracker.md」，2026-12-30）。票面以 `docs/tickets/E750.md` 與該討論紀錄的 Q1–Q8、*Settled while cutting* 1–16 為準、不重開。一波一個 PR 合進 `main`。發版、合併後用聊天程式試跑（Q8）與 PR #554（E738–E748）都不在本清單。
 
@@ -66,6 +66,31 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e750：`pm=sonnet`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 4d2a652
+- 目標分支對 origin：一致
+- git status：1 項：?? docs/drafts/
+- worktree：primary（main ← integ/e750 @ 99c8c0e）
+- lane-status：primary（main ← integ/e750 @ 99c8c0e）release-cd-v6.5.0／PASS／code-reviewer，hop 4，commits 0，dirty
+### 已結案
+- 第 1 波：E750 由一條 lane 做完，經 `integ/e750` 合併，沒有新發現要開票。lane merge `1f21864c`；lane CI run 52775220933 與整合層 CI run 52776337364 都綠。
+- lane 紀錄在 `.current/history/2026-12/e750/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 審查第 1 輪退回一次，第 2 輪通過。退回的原因：設 `"knowledge": "local"` 時，Markdown 檔的路徑清單超過 1 MiB 就查詢失敗；已修好，由 S24、S25 守住。
+- 開工後追加的情境：S21（其他 git 呼叫拋出錯誤）、S22（`start` 收得下的各種紀錄寫法）、S23（本機知識檔下已從工作樹刪掉的紀錄）、S24（git 列檔以錯誤結束）、S25（很長的 Markdown 清單）。沒有更新基準的列。
+- code-reviewer 的意見（不開票）。recommended 兩則：紀錄的 git object 從物件庫遺失時，那份紀錄會被略過，要 `git fsck` 會報損壞的物件庫才會遇到；票格式不認得的 `status` 回 `has no status`，橋接合約有寫，沒有情境守住。optional：`.current/` 底下的紀錄從哪一側讀沒有測試守住；本機知識檔下指向紀錄的 symlink 算第二份紀錄；`.md` 的過濾重複了一次。
+- qa-engineer 補 S24、S25 時讀了實作程式，違反它的角色規則，自己在報告裡說明；code-reviewer 判定這兩個測試不依賴它。
+### 待人類決定
+- 什麼時候發版：E735、E736、E737、E749、E750 都是 `done`、還沒發版，沒有待人工驗收的票。
+- 用聊天程式試一次由票號開始執行（討論紀錄 Q8）：由 spec-workshop 先寫兩份草稿（試跑 repo 的範圍、代替外部程式的 session 的步驟），再由人類試。
+- PR #554（E738–E748）先放著。它在 `docs/backlog.md` 與 `docs/agent-map.md` 有衝突，再談它時要先更新。整合者的建議：談定後由 spec-workshop 處理。
+- 要不要在真的 tmux 視窗上試一次 `reply`：要另外開票。先前討論紀錄的建議是，把聊天程式那一側搬到 tmux 之前先試。
+- 前面的清單留下的題目還在：`docs/config.md` 的 `launchOptions` 表沒寫 `reply` 開的調節器；`list` 可能漏列一題未答的問題；發版 dry run 要不要改用只能讀的 token。整合者的建議：前兩則由下一張改到這些檔的票順手帶上。
+- 這次執行沒有把任何 pull request 當成人類的回答，也沒有代理裁決。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -76,3 +101,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2026-12-30 | 整合者 | cut 預審：E750（T-E750-01..05，S1–S20，lane commit `7b34b08f`）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；不走 architect | e750 to-integrator#1 |
 | 2026-12-30 | 整合者 | lane 驗證：e750 @ `c95e5231`，CI run 52775220933 綠，`fanout check` 25 檔 0 out of bounds，5 個 task 的 PASS 證據相符（第 2 輪通過，全套 5615 全過），票檔只動 lane 可以改的部分、追加情境 S21–S25；沒有新發現；recommended 與 optional 意見不開票，列在接手步驟 | e750 to-integrator#2 |
 | 2026-12-30 | 整合者 | 合併第 1 波：e750 `1f21864c`，沒有衝突，merge-invariants PASS；合併後 build 與 `npm run agent-map` 無差異，audit、`check:dist`、`check:agent-map`、`check:no-comments`、`check:bookkeeping`、`check:md-tables`、`check-tickets`、`agc check` exit 0，六個指令情境 exit 0；在本 repo 實跑 `record-of --ticket E750` 指名正確的紀錄；合併前沒有新的人類回答，`cap` 0／10 | 本整合者 session |
+| 2026-12-30 | 整合者 | 收尾第 1 波並結案：整合層 CI run 52776337364 綠（`1f21864c`）；e750 `finish --shipped`，視窗、worktree、branch、信箱都已移除，沒有配號；roll-up：5 task，hop 7，審查退回 1 次，都在上限內；沒有代理裁決，沒有把任何 pull request 當成人類的回答，`cap` 0／10 | 本整合者 session |
