@@ -7,3 +7,5 @@
 {"ts":"2026-12-30T08:16:55.314Z","feature":"e749-prompt-argument","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-30T08:17:33.701Z","feature":"e749-prompt-argument","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-30T08:22:03.656Z","feature":"e749-prompt-argument","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-30T08:22:34.796Z","feature":"e749-prompt-argument","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-30T08:24:12.611Z","feature":"e749-prompt-argument","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
