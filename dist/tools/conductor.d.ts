@@ -131,7 +131,7 @@ export type PrToolHost = "github" | "azure-devops";
 export interface ConductorDeps {
     driver: WindowDriver;
     clock: Clock;
-    git: GitRunner;
+    git: (args: string[], cwd: string, maxBuffer?: number) => ReturnType<GitRunner>;
     prState: (pr: number, cwd: string, host: PrToolHost) => PrStateResult;
     prHost: (primary: string, run: ConductorRun) => PrHostResolution;
     handoffCheck: (manifestAbs: string, primary: string) => number;

@@ -188,7 +188,7 @@ export type PrToolHost = "github" | "azure-devops";
 export interface ConductorDeps {
   driver: WindowDriver;
   clock: Clock;
-  git: GitRunner;
+  git: (args: string[], cwd: string, maxBuffer?: number) => ReturnType<GitRunner>;
   prState: (pr: number, cwd: string, host: PrToolHost) => PrStateResult;
   prHost: (primary: string, run: ConductorRun) => PrHostResolution;
   handoffCheck: (manifestAbs: string, primary: string) => number;
@@ -1753,13 +1753,13 @@ const RECORD_OF_OUT = {
 
 const MAY_HOLD_WAVES = WAVE_TABLE_HEADER.flatMap((name, i) => [...(i === 0 ? [] : ["--and"]), "-e", name]);
 
-function recordCandidates(primary: string, git: GitRunner, run: ConductorRun): string[] {
+function recordCandidates(primary: string, git: ConductorDeps["git"], run: ConductorRun): string[] {
   const local = run.config.knowledge === "local";
   const ref = `origin/${run.target}`;
   const args = local
     ? ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md"]
     : ["grep", "--no-color", "--no-recurse-submodules", "-l", "-z", "-F", ...MAY_HOLD_WAVES, ref, "--", "*.md"];
-  const r = git(args, primary);
+  const r = git(args, primary, Infinity);
   const nothingFound = !local && r.status === 1 && r.stdout === "";
   if (r.status !== 0 && !nothingFound) throw new Error(gitWhy(r.stderr, r.status));
   const keys = r.stdout.split("\0").map((name) => (local ? name : name.slice(`${ref}:`.length)));
@@ -1768,7 +1768,7 @@ function recordCandidates(primary: string, git: GitRunner, run: ConductorRun): s
 
 interface ApprovedRecord { key: string; rows: WaveTableRow[] }
 
-function approvedRecordsOf(primary: string, git: GitRunner, run: ConductorRun, id: string): ApprovedRecord[] {
+function approvedRecordsOf(primary: string, git: ConductorDeps["git"], run: ConductorRun, id: string): ApprovedRecord[] {
   const { knowledge } = run.config;
   const recordRun: ConductorRun = { ...run, config: { artifacts: knowledge, knowledge } };
   return recordCandidates(primary, git, run).flatMap((key) => {
@@ -1899,8 +1899,8 @@ function azPrState(pr: number, cwd: string): PrStateResult {
 
 export function createConductorHostDeps(): ConductorDeps {
   const err = (line: string): void => { process.stderr.write(`${line}\n`); };
-  const git: GitRunner = (args, cwd) => {
-    const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  const git: ConductorDeps["git"] = (args, cwd, maxBuffer = 1024 * 1024) => {
+    const r = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer });
     return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   };
   return {

@@ -12,3 +12,5 @@
 {"ts":"2026-12-30T14:16:43.409Z","feature":"e750-record-of","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-30T14:21:29.683Z","feature":"e750-record-of","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-30T14:30:16.421Z","feature":"e750-record-of","agent_id":"qa-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-30T14:30:52.977Z","feature":"e750-record-of","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-30T14:32:12.299Z","feature":"e750-record-of","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

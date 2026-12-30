@@ -1708,7 +1708,7 @@ function recordCandidates(primary, git, run) {
     const args = local
         ? ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md"]
         : ["grep", "--no-color", "--no-recurse-submodules", "-l", "-z", "-F", ...MAY_HOLD_WAVES, ref, "--", "*.md"];
-    const r = git(args, primary);
+    const r = git(args, primary, Infinity);
     const nothingFound = !local && r.status === 1 && r.stdout === "";
     if (r.status !== 0 && !nothingFound)
         throw new Error(gitWhy(r.stderr, r.status));
@@ -1852,8 +1852,8 @@ function azPrState(pr, cwd) {
 }
 export function createConductorHostDeps() {
     const err = (line) => { process.stderr.write(`${line}\n`); };
-    const git = (args, cwd) => {
-        const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+    const git = (args, cwd, maxBuffer = 1024 * 1024) => {
+        const r = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer });
         return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
     };
     return {
