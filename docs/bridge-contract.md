@@ -35,8 +35,9 @@ nothing; agc decides nothing by it. The approval row that `start` looks for is t
 not a forged one. The gate is the target branch: `start` takes only a record that is there in the same version, so what
 guards that branch guards the start.
 
-A start by this command is made on the human's word and counts as the human's start. So call it only when a person has
-named this record and asked for its run. An approval of a record does not start its run.
+A start by this command is made on the human's word and counts as the human's start. So call it only when a person
+has named this record, or a ticket of it, and asked for its run. For a ticket, see
+[When a person names a ticket](#when-a-person-names-a-ticket). An approval of a record does not start its run.
 
 ### What comes back
 
@@ -109,6 +110,95 @@ The last ones come from the window. `start` has then closed the window, and the 
 | `conductor window <id>: <why>` | the session did not start, or its window could not be read: open Claude Code once in the primary checkout and see what it asks |
 | `conductor window not opened: <why>` | with iTerm2, see whether it runs and may be controlled; with tmux, see whether the calling program can run `tmux` (see [Before the first start](#before-the-first-start)) |
 | `not closed conductor — window <id>; close it by hand` | close that window: `start` could not |
+
+## When a person names a ticket
+
+```bash
+agc conductor record-of --ticket <id>
+```
+
+A person who assigns a ticket in an issue tracker names a ticket, and `start` takes a record. This command names the
+approved record that holds the ticket, and every ticket of that record. Call it in the primary checkout, as `start`, and
+pass the id as one argument, never through a shell.
+
+The command only looks:
+
+- **It makes no other check of `start` and `precheck`.** It answers the same whether or not a run is under way, an earlier
+  start is not finished, the record is the one of the run that ended last, the run before left something that still
+  waits, the conditions of the lane launcher are met, the checkout can be fast-forwarded, and every ticket of the record
+  has a file. Exit code 0 says which record holds the ticket, not that its run can start. `start` makes these checks and
+  gives its own reasons.
+- **It opens no window** and sends no key.
+- **It writes none of the conductor's files**: no state file, no note of a start, no mailbox, no stored reply and no line
+  of the event file, also when it answers `not ready`.
+- **It changes no file of the checkout and moves no branch of it.** It runs the `git fetch` of the target branch that
+  `start` runs, which brings git's own copy of that branch up to date.
+- **It takes no label** (`--by`): it keeps nothing that a label could be kept with.
+
+| Result | Exit code | Lines |
+|---|---|---|
+| one approved record holds the ticket | 0 | on standard output the target branch, `target <branch> (…)`, then `record <path>`, then one line for each ticket of that record's wave table, in the order of the table: `ticket <id> — wave <n>, <status>`; nothing on standard error |
+| not ready | 1 | on standard error one line `not ready — <reason>`; on standard output the target branch, once the command has found it. Standard output holds `record` lines only when several approved records hold the ticket: then it names each of them, in the order of their paths, with its `ticket` lines |
+| wrong command line | 2 | one line on standard error: the usage, or what form an id must have; nothing on standard output, and git is not called |
+
+- **`<id>`** has 1 to 64 characters: letters, marks and digits of any script, `.`, `_` and `-`. The value behind
+  `--ticket` is the id whatever it begins with.
+- **`<path>`** is a path that `start` takes: hand it on to `--record` as it is.
+- **`<status>`** is the status in the ticket's file: `not started`, `done` or `stopped — <reason>`. It is `no file` for a
+  ticket of the table that has no file, and `no status` for a file whose status is missing or is none of these three.
+- **The target branch** is the origin's default branch, as for `start`, and there is no option for another one.
+- **No line holds a path of the machine**, as with `start`, and each item is one line.
+
+### Which record is found
+
+An approved record of the ticket is a file for which all of this holds:
+
+- It is a Markdown file: its name ends in `.md`.
+- Its path is a path that `start` takes for a record. The folder decides nothing.
+- It holds one wave table, and `start` finds no fault in it.
+- In one row of that table the whole ticket cell is the id. `T1` is not found in the row of `T10`, and not in the other
+  text of the file.
+- It holds an approval row decided by `human`.
+
+The command reads the ticket files and the records where `start` reads them: on the target branch as the fetch left it,
+`origin/<branch>`, or in the primary checkout under `"knowledge": "local"`. So the checkout need not be up to date: a
+record that was merged a moment ago is found, and a record or a ticket file that is only in the checkout is not. Under
+`"knowledge": "local"` the records are the Markdown files of the primary checkout that git does not ignore, tracked or
+not, as they are in the working tree.
+
+### The reasons why no record is named
+
+Pass the reason on to the human unchanged. The command stops at the first reason that it finds, in the order of this
+table.
+
+| Reason | What a person does about it |
+|---|---|
+| `this directory is not inside a git repository` | call the command in the primary checkout |
+| `git fetch origin <branch> failed: <why>` | see to it that the computer reaches origin and is signed in there |
+| `ticket <id> has no file in <ticket directory>` | look at the id; when it is right, merge the ticket's file into the target branch |
+| `ticket <id> has status <status>; a run is started only for a ticket that is not started` | for `done`, nothing: there is nothing left to run. For a ticket that stopped, answer its question or do the check that it waits for |
+| `ticket <id> has no status; a run is started only for a ticket that is not started` | give the ticket's file a status that the ticket format knows |
+| `no approved record holds ticket <id>` | approve the record of the ticket in spec-workshop and merge it into the target branch |
+| `ticket <id> is in <n> approved records; name one of them` | name the record that is to run. That is usually the one that plans the tickets of several records together: for that run it replaces their own tables |
+
+Any other reason is the text of an error that the command did not expect; no record is named then either.
+
+### An item that is assigned in a tracker
+
+- **agc reads no tracker** and keeps no token for one. Your program reads the tracker and passes agc only the ticket's
+  id.
+- **The item is the one that was created for the ticket**, a mirror item or a child item. Your program reads the id from
+  its title, up to the first colon (see [docs/ticket-format.md](ticket-format.md#tracker-mirror)). Do not take an item
+  that a ticket was cut from: several tickets can be cut from one item.
+- **What starts is the run of the whole record**, by its approved wave table. There is no run of one ticket alone. Say
+  so to the person who assigned, with the tickets that the command listed and the status of each.
+- **Your program decides whose assignment counts** and which action in the tracker is an assignment. What counts is the
+  person who assigns, not the account that the item is assigned to. agc checks nobody and keeps no list. An assignment
+  that your program accepts counts as the human's start.
+- **With several approved records**, ask the person which one is to run. agc chooses none.
+- **On the item your program may write the answer**: which record was started, with its tickets, or each
+  `not ready — <reason>` line, of `record-of` and of `start` alike. It writes no question of the run there: a question
+  goes to the person through the chat program or waits at the machine. agc itself writes nothing to a tracker.
 
 ## Before the first start
 
