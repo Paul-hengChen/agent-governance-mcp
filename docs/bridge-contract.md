@@ -363,7 +363,7 @@ repository.
 | `conductor-told` | `progress` | a `reply` after the last wave has typed its line into the window of the run's conductor | `window`, the conductor's window; `manifest` |
 | `run-ended` | `progress` when every wave is done, `human-only` when lanes still wait | the run ends | `manifest`; `waiting`, an array with one `{ "lane": string, "why": array of strings }` for each waiting lane, empty when every wave is done |
 | `question` | `timed-question` or `human-only` | `check` finds a question of the integrator that the file does not hold yet; `text` is the whole question | `mail` (number), `window`, `asked`, `manifest`, `ticket` or `topic`, and `deadline` on a `timed-question` |
-| `list` | `human-only`, or `progress` when nothing waits | the conductor has shown the human its list of rulings and open questions; `text` is the whole list | `manifest`; `rulings`, an array of numbers; `checks`, an array with one `{ "ticket": string, "scenarios": array of strings }` for each ticket with a check that waits |
+| `list` | `human-only`, or `progress` when the list is empty | the conductor has shown the human its list of rulings and open questions; `text` is the whole list | `manifest`; `rulings`, an array of numbers; `checks`, an array with one `{ "ticket": string, "scenarios": array of strings }` for each ticket with a check that waits |
 | `reply` | `progress` | `agc conductor reply` has stored a reply; `text` is the `recorded as reply …` line. A reply that the human gives at the machine writes no such line | `reply`, the number of the reply; `manifest`; `answer`, one of `pick`, `recommended`, `ratify`, `overturn` and `accept`; `mail` (number) for `pick` and `recommended`; `token` for `pick`; `rulings`, an array of numbers, for `ratify` and `overturn`; `ticket` for `accept`, and `scenarios`, an array of strings, when some were named; `by`, the label, when one was given |
 | `close-window-by-hand` | `human-only` | the earlier conductor's window is the human's to close | none |
 | `integrator-gone` | `problem` | `check` finds that the integrator's window no longer exists | `wave`, `window` |
@@ -389,6 +389,10 @@ repository.
 - **`rulings`** holds the numbers of the agent's rulings that are neither ratified nor overturned, in rising order.
 - **`checks`** holds, for each ticket, the scenarios that a person still has to check, in the order of the list. Both
   arrays are always there; each is empty when the list shows none.
+- **The kind of a `list` line** is `progress` only when the list is empty. A list also holds what neither array names,
+  such as the open items of the manifest and the replies that wait for an integrator. So a line can be `human-only`
+  while `rulings` and `checks` are both empty: read from the two arrays, not from the kind, whether `--ratify`,
+  `--overturn` or `--accept` has something to answer.
 
 ### When the file starts over
 
