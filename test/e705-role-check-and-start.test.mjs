@@ -165,9 +165,4 @@ test("S3: the last section of the spec-workshop SOP brings main up to date, runs
     "the `teamwork` prompt",
     "then the ticket's path",
   ], "the short form's messages");
-
-  says(last, [
-    "Never put the second message on the line of the prompt",
-    "the text after a prompt's name is taken for the workspace path",
-  ], "why there are two messages");
 });

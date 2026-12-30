@@ -475,7 +475,7 @@ All 11 registered prompts (`tools/registry.ts` → `PROMPT_REGISTRY`):
 - `/mcp__agent-governance-mcp__conductor` — opens a fresh integrator session for each wave of an approved manifest (prompt-only)
 - `/mcp__agent-governance-mcp__ticket-reviewer` — challenges spec-workshop's tickets before approval, in a fresh session (also a subagent template; never approves)
 
-Send your request as the next message, not on the prompt's own line: a first word that looks like a path is taken for the workspace path, and the prompt then loads the wrong project. After `conductor`, send the path of the approved discussion record; after `integrator`, send `fan-out <record>`.
+Send your request as the next message, not on the prompt's own line: a first word that names a directory is taken for the workspace path, and the prompt then loads the wrong project. After `conductor`, send the path of the approved discussion record; after `integrator`, send `fan-out <record>`.
 
 Want a shorter alias like `/teamwork`? A command file cannot start an MCP prompt, so let it load the role through the tools. Create `~/.claude/commands/teamwork.md` (or per-project `.claude/commands/teamwork.md`) with this line: "Call the agent-governance-mcp tools `tw_get_state`, then `tw_switch_role` with role `coordinator`, and follow the procedure it returns for this request: $ARGUMENTS". The other roles work the same way, except `teamwork-lite`, `integrator` and `conductor`: they need their full prompt names.
 
