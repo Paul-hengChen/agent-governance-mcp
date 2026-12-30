@@ -62,5 +62,3 @@ Only in the session with the human; a subagent skips this section. After the app
   Say that its window runs commands without asking and refuses any that would still need a Yes / No answer (Claude Code 2.1.319 or later). For that window give two messages: `/mcp__agent-governance-mcp__conductor` (`/agent-governance-mcp:conductor` where the first is unknown), then the record's path.
 - **When a condition cannot be met on this machine** — give two other messages: the `integrator` prompt, then `fan-out <record>`.
 - **For a ticket of the short form** — the same start, and after it the alternative, two messages: the `teamwork` prompt, then the ticket's path. Say that there pm's cut usually needs an approval of its own and that `teamwork` does not merge. It works without a remote too; never offer it for a ticket with a `Merge:` line.
-
-Never put the second message on the line of the prompt: the text after a prompt's name is taken for the workspace path, and the session loads the wrong workspace.
