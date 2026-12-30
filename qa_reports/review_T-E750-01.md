@@ -40,3 +40,43 @@ CHANGES_REQUESTED. Two required findings. (1) Implementation: under "knowledge":
 - S22 — test/e750-record-of.test.mjs S22 — green — pass
 - S23 — test/e750-record-of.test.mjs S23 — green — pass
 
+## 2026-12-30T14:55:21.334Z — PASS — by code-reviewer
+
+suite-result: 5615/5615 passed, 0 failed, exit code 0 (server-recorded from qa_suite_result; command: node scripts/test-lock.mjs -- node --test (tap and scenario-results reporters) test/*.test.mjs, after npm run pretest)
+
+APPROVED. Both required findings of the first review are closed: the listing of the records has no output limit (S25 turns red when the 1 MiB limit comes back), and a listing that git ends with an error is one not-ready line (S24 turns red when the check is taken out or weakened). 24 breaks of the built command were tried in a scratch copy: 23 turned a test red; the other one touches only a record kept under .current/ (optional). Recommended: a record whose object is missing from git's own store is passed over, so the command can answer that no approved record holds the ticket, or name one of two; it needs a damaged store, and the readers of start do the same. Still open from the first review: the wording for an unknown status (recommended), a symbolic link counted as a second record and the repeated .md filter (optional). Test authoring: the author read the look-up code and says so; the two tests do not lean on it. The six command scenarios, the lane check, the table check, the map citations and the audit at level high exit 0.
+
+## Expected-Red Diff
+
+- manifest entries: 25
+- still red: 0
+- red off manifest: 0
+
+## AC Execution Log
+
+- S1 — test/e750-record-of.test.mjs S1 — green — pass
+- S2 — test/e750-record-of.test.mjs S2 — green; red when the checkout is fast-forwarded — pass
+- S3 — test/e750-record-of.test.mjs S3 — green; red when a state file is written — pass
+- S4 — test/e750-record-of.test.mjs S4 — green — pass
+- S5 — test/e750-record-of.test.mjs S5 — green; red without the status check — pass
+- S6 — test/e750-record-of.test.mjs S6 — green; red without the approval, whole-cell or path check — pass
+- S7 — test/e750-record-of.test.mjs S7 — green; red without the order or with several taken as found — pass
+- S8 — test/e750-record-of.test.mjs S8 — green; red without the id check or with extra arguments let through — pass
+- S9 — test/e750-record-of.test.mjs S9 — green; red when a failed fetch is passed over — pass
+- S10 — test/e750-record-of.test.mjs S10 — green; red without the untracked files or with the ignored ones — pass
+- S11 — test/e750-record-of.test.mjs S11 — green — pass
+- S12 — test/e750-record-of.test.mjs S12 — green; red with line breaks kept or paths unmarked — pass
+- S13 — test/e750-record-of.test.mjs S13 — green; red when the exception leaves the command — pass
+- S14 — the command of the ticket — exit 0 — pass
+- S15 — the command of the ticket — exit 0 — pass
+- S16 — the command of the ticket — exit 0 — pass
+- S17 — the command of the ticket — exit 0 — pass
+- S18 — the command of the ticket — exit 0 — pass
+- S19 — test/e750-record-of.test.mjs S19 — green; red when a state file is written — pass
+- S20 — the command of the ticket — exit 0 — pass
+- S21 — test/e750-record-of.test.mjs S21 — green; red when the exception leaves the command — pass
+- S22 — test/e750-record-of.test.mjs S22 — green; red without the colour switch — pass
+- S23 — test/e750-record-of.test.mjs S23 — green — pass
+- S24 — test/e750-record-of.test.mjs S24 — green; red with the error check out or weakened in four ways — pass
+- S25 — test/e750-record-of.test.mjs S25 — green; red with the 1 MiB limit back — pass
+

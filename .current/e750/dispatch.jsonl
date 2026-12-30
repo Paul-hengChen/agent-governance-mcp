@@ -15,3 +15,6 @@
 {"ts":"2026-12-30T14:30:52.977Z","feature":"e750-record-of","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-30T14:32:12.299Z","feature":"e750-record-of","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
 {"ts":"2026-12-30T14:37:56.415Z","feature":"e750-record-of","agent_id":"sr-engineer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-30T14:38:20.782Z","feature":"e750-record-of","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-30T14:38:40.386Z","feature":"e750-record-of","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}
+{"ts":"2026-12-30T14:55:21.361Z","feature":"e750-record-of","agent_id":"code-reviewer","dispatch_mechanism":"task","dispatch_mechanism_tier":"opus"}

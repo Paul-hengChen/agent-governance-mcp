@@ -50,3 +50,41 @@ ok
 
 ## Verdict
 CHANGES_REQUESTED — with local knowledge files the look-up fails in a repository with a long list of Markdown files, and no test holds what the command answers when git's listing fails.
+
+## Round 2 — APPROVED — by code-reviewer
+
+covers: T-E750-01, T-E750-02, T-E750-03, T-E750-04, T-E750-05
+
+### Summary
+Since the first review: the call that lists the records has no output limit any more (tools/conductor.ts:1762, with the git runner at tools/conductor.ts:1902), and two scenarios with their tests came in, S24 and S25. Every changed line outside `dist/` was read again.
+
+### AC Completeness
+S1 to S9, S11 to S23 — implemented — as in the first review
+S10 — implemented — tools/conductor.ts:1762 — the list of the working tree's Markdown files is read to its end
+S24 (added during build) — implemented — tools/conductor.ts:1763
+S25 (added during build) — implemented — tools/conductor.ts:1762
+
+### Correctness
+Both required findings of the first review are closed. S25 runs the script itself with its own git runner on a list of 1.5 MiB and turns red when the limit comes back. S24 turns red when the error check is taken out, when a failed listing counts as "nothing found" on the target branch or with local knowledge files, and when a list printed before the error is used. The runner's default stays 1 MiB, the default of Node, so every other git call of the conductor does what it did.
+recommended — tools/conductor.ts:1763 — when a record's object is missing from git's own store, `git grep` prints an error and does not end with one, and the command passes over it. Tried in scratch repositories: with the only approved record's object gone the answer is `no approved record holds ticket T1`; with one of two gone the command exits 0 and names the other, where it should name both and ask. It does not block: it needs a store that `git fsck` calls damaged, the readers that `start` uses treat an object that cannot be read as an absent file in the same way (tools/conductor.ts:372, and a missing ticket file's object gives `has no file in`), and the cases that a sound clone can meet are right: in a partial clone the objects are fetched, and when that fetch fails git ends with 128, which S24 holds. A later change could treat an `error:` line of the search as a failed search.
+recommended — tools/conductor.ts:1748 — still open from the first review: a status that the ticket format does not know is answered with `has no status`; the contract document says so and no scenario holds it.
+optional — tools/conductor.ts:1773 — no test holds the part of this line that keeps a record under `.current/` on the side that the key `knowledge` names: with the key `artifacts` in its place every test stays green. No record is kept there.
+optional — tools/conductor.ts:1760 — still open from the first review: with local knowledge files a symbolic link to a record counts as a second record.
+
+### Quality
+optional — tools/conductor.ts:1766 — still open from the first review: the `.md` filter repeats the pathspec.
+optional — qa_reports/tests_e750-record-of.md:91 — the test author read the look-up code while writing S24 and S25, which the rules of that role forbid, and says so. The two tests do not lean on it: S24 finds the listing by the record's path in git's output and not by the git command, S25 goes through the script, and both follow from the Context.
+
+The diff adds no comment.
+
+### Architecture
+ok
+
+### Security
+ok
+
+### Performance
+ok
+
+### Verdict
+APPROVED — both required findings are closed, each held by a test that turns red without its fix, and no other finding blocks the feature.
