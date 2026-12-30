@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { spawnSync } from "node:child_process";
 import {
   loadConductor, makeDeps, cleanup, dump, git, gitOk, makeStartEnv, startRecordText, writeIn, commitAll, fromAnotherClone, recordRun, command, start,
-  CONDUCTOR_SLASH, USAGE, NOT_READY, START, CLOSED, NOT_CLOSED,
+  CONDUCTOR_SLASH, USAGE, NOT_READY, START, CLOSED, NOT_CLOSED, SCRIPT,
 } from "./fixtures/e466/harness.mjs";
 
 after(cleanup);
@@ -438,4 +439,46 @@ test("S23: with local knowledge files a tracked record that is gone from the wor
   assertFound(await look(C, env, "T1"), [TARGET, ...approved("docs/discussions/r2.md", ["T1", 1, "not started"])], "one of two records is gone");
   fs.rmSync(path.join(env.primary, "docs/discussions/r2.md"));
   assertNotReady(await look(C, env, "T1"), NO_RECORD("T1"), "both records are gone");
+});
+
+test("S24: a listing of the records that git ends with an error is one not-ready line with git's error, on the target branch and with local knowledge files, and never the answer that no approved record holds the ticket", async () => {
+  const C = await loadConductor();
+  const places = { "on the target branch": [{}, [128]], "with local knowledge files": [{ knowledge: "local" }, [128, 1]] };
+  for (const [where, [config, statuses]] of Object.entries(places)) {
+    const env = makeLookEnv({ [RECORD]: recordOf("T1"), ...ticketFiles({ T1: "not started" }) }, { config });
+    const answers = [];
+    const keep = (deps) => {
+      const run = deps.git;
+      deps.git = (args, cwd) => {
+        const r = run(args, cwd);
+        answers.push(r.stdout);
+        return r;
+      };
+    };
+    assertFound(await look(C, env, "T1", { patch: keep }), [TARGET, ...approved(RECORD, ["T1", 1, "not started"])], `${where}, no error`);
+    const listings = answers.flatMap((stdout, at) => (stdout.includes(RECORD) ? [at] : []));
+    assert.notEqual(listings.length, 0, `${where}: a call of git lists the record`);
+    for (const at of listings) {
+      for (const status of statuses) {
+        for (const [printed, stdout] of Object.entries({ "nothing printed": "", "the list printed before the error": answers[at] })) {
+          const patch = watchGit([], (_, n) => (n === at ? { status, stdout, stderr: `fatal: cannot read ${env.primary}/.git/index\n` } : undefined));
+          assertNotReady(await look(C, env, "T1", { patch }), "fatal: cannot read <primary>/.git/index", `${where}, exit ${status}, ${printed}`);
+        }
+      }
+    }
+  }
+});
+
+test("S25: with local knowledge files the script finds the record in a checkout whose list of Markdown files is longer than 1 MiB", () => {
+  const env = makeLookEnv({ [RECORD]: recordOf("T1"), ...ticketFiles({ T1: "not started" }) }, { config: { knowledge: "local" } });
+  const folder = ["a", "b", "c"].map((c) => c.repeat(240)).join("/");
+  fs.mkdirSync(path.join(env.primary, folder), { recursive: true });
+  let listed = 0;
+  for (let n = 0; listed <= 1.5 * 1024 * 1024; n++) {
+    const key = `${folder}/${String(n).padStart(100, "0")}.md`;
+    fs.writeFileSync(path.join(env.primary, key), "A note.\n");
+    listed += key.length + 1;
+  }
+  const r = spawnSync(process.execPath, [SCRIPT, "record-of", "--ticket", "T1"], { cwd: env.primary, encoding: "utf8", timeout: 60_000 });
+  assert.deepEqual([r.status, r.stdout.split("\n"), r.stderr], [0, [TARGET, ...approved(RECORD, ["T1", 1, "not started"]), ""], ""]);
 });

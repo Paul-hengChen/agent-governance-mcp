@@ -24,3 +24,5 @@ test/e699-answer.test.mjs | E699-S8: answer stores each kind of reply word for w
 test/e704-conductor-precheck.test.mjs | S5: a record that stays in the primary checkout is not looked for on the target branch, and wrong arguments print the usage that names precheck and exit 2
 test/e726-conductor-start.test.mjs | S9: start takes only a path of letters, digits, dot, underscore, hyphen and slash and a label of that kind, and answers anything else with one line and exit 2 before it does anything
 test/e736-reply.test.mjs | S13: reply answers a wrong command line with the usage line or one sentence and exit 2, before it reads anything
+# after the review, round 1: with local knowledge files git's list of paths passes the 1 MiB output limit of the script's git runner, git is killed and the answer is "not ready — exit 1"
+test/e750-record-of.test.mjs | S25: with local knowledge files the script finds the record in a checkout whose list of Markdown files is longer than 1 MiB

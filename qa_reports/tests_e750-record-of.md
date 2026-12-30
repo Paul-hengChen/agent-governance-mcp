@@ -23,6 +23,8 @@ Test-file placement: the dispatch brief pre-authorizes new files `test/e750-*.te
 | S21 | `test/e750-record-of.test.mjs` | S21: an unexpected error at any call of git from the look for the target branch on is one not-ready line, exit 1 and no record |
 | S22 | `test/e750-record-of.test.mjs` | S22: record-of finds a record that start takes whatever script its path is in, with CRLF line ends and a wave table without blanks, and under a person's own git settings |
 | S23 | `test/e750-record-of.test.mjs` | S23: with local knowledge files a tracked record that is gone from the working tree is none |
+| S24 | `test/e750-record-of.test.mjs` | S24: a listing of the records that git ends with an error is one not-ready line with git's error, on the target branch and with local knowledge files, and never the answer that no approved record holds the ticket |
+| S25 | `test/e750-record-of.test.mjs` | S25: with local knowledge files the script finds the record in a checkout whose list of Markdown files is longer than 1 MiB |
 | S14 | none: `command` scenario, the judge runs the command of the ticket | — |
 | S15 | none: `command` scenario, the judge runs the command of the ticket | — |
 | S16 | none: `command` scenario, the judge runs the command of the ticket | — |
@@ -30,7 +32,7 @@ Test-file placement: the dispatch brief pre-authorizes new files `test/e750-*.te
 | S18 | none: `command` scenario, the judge runs the command of the ticket | — |
 | S20 | none: `command` scenario, the judge runs the command of the ticket | — |
 
-S21 to S23 are cases that the Context decides and no scenario covers. They are in the ticket under `## Added during build`.
+S21 to S25 are cases that the Context decides and no scenario covers. They are in the ticket under `## Added during build`.
 
 The parts of the tests that need the command have never run green, because nothing builds it yet. The fixtures were checked with the assertions on the answer of `record-of` switched off in a scratch copy: every other assertion held for each test but S21, which needs the calls of git of the built command. Among them are that `start` is refused for the named reason in each of the six states of S19, and that `start` takes the record of S22.
 
@@ -74,7 +76,16 @@ None decided here: the ticket gives every name, line and order.
 - `test/e704-conductor-precheck.test.mjs` | S5: a record that stays in the primary checkout is not looked for on the target branch, and wrong arguments print the usage that names precheck and exit 2: the test compares a printed usage line with the copy in the fixture, which names `record-of` before the script does
 - `test/e726-conductor-start.test.mjs` | S9: start takes only a path of letters, digits, dot, underscore, hyphen and slash and a label of that kind, and answers anything else with one line and exit 2 before it does anything: the test compares a printed usage line with the copy in the fixture, which names `record-of` before the script does
 - `test/e736-reply.test.mjs` | S13: reply answers a wrong command line with the usage line or one sentence and exit 2, before it reads anything: the test compares a printed usage line with the copy in the fixture, which names `record-of` before the script does
+- `test/e750-record-of.test.mjs` | S25: with local knowledge files the script finds the record in a checkout whose list of Markdown files is longer than 1 MiB: the list of paths is longer than the 1 MiB that the script's git runner takes, so git is killed and the answer is exit 1 with `not ready — exit 1`
 
 ## Ticket lines written
 
-The `Verification:` lines of S1 to S13 and S19 in `docs/tickets/E750.md` name their tests, and S21 to S23 stand there under `## Added during build`. No other line of the ticket changed.
+The `Verification:` lines of S1 to S13 and S19 in `docs/tickets/E750.md` name their tests, and S21 to S25 stand there under `## Added during build`. No other line of the ticket changed.
+
+## After the review, round 1
+
+- S24 is green on the present build: the behaviour exists and no test held it. It is not in the red-test manifest. That it can fail is shown with `agc trial` on scratch copies; the results are in the hand-off.
+- S24 finds the call that lists the files by its output, which holds the record's path, and not by the name of the git command.
+- S25 makes a list of 1.5 MiB, with about 1,900 files under long folder names, and takes about one second. A list only a little over 1 MiB would prove nothing: at 1.05 MiB git ended before Node stopped it, in 8 of 8 calls, and the answer was right; from 1.1 MiB on git was killed in 8 of 8 calls.
+- Seen and not tested, because git does not end with an error there: when the object of the only approved record is missing from git's store, `git grep` prints `error: … unable to read …` on standard error, and `record-of` answers `no approved record holds ticket T1`.
+- While reading the review's findings the test author also saw the look-up code. The scenarios come from the Context and the findings.
