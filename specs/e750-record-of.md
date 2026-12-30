@@ -74,10 +74,10 @@ N/A: the ticket has no design file.
 
 ## Cut
 
-id | desc | depends_on | est. files | touches
----|---|---|---|---
-T-E750-01 | qa-engineer: new usage line in the fixture; tests for S1, S2, S7, S10, S11 (which record is found and where it is read) | none | 2 | `test/fixtures/e466/harness.mjs`, `test/e750-*.test.mjs`
-T-E750-02 | qa-engineer: tests for S3, S4, S5, S6, S8, S9, S12, S13, S19 (reasons, command line, what is left alone) | T-E750-01 | 2 | `test/e750-*.test.mjs`
-T-E750-03 | sr-engineer: `record-of --ticket <id>` in the conductor script and its built files | T-E750-02 | 5 | `tools/conductor.ts`, `dist/tools/conductor.*`
-T-E750-04 | sr-engineer: contract part and *Who may start*, title of a created item, sentence in the config document (S14, S15, S16, S17, S20) | T-E750-03 | 3 | `docs/bridge-contract.md`, `docs/ticket-format.md`, `docs/config.md`
-T-E750-05 | sr-engineer: conductor entry of the architecture map and moved line citations (S18) | T-E750-04 | 1 | `docs/agent-map.md`
+| id | desc | depends_on | est. files | touches |
+|---|---|---|---|---|
+| T-E750-01 | qa-engineer: new usage line in the fixture; tests for S1, S2, S7, S10, S11 (which record is found and where it is read) | none | 2 | `test/fixtures/e466/harness.mjs`, `test/e750-*.test.mjs` |
+| T-E750-02 | qa-engineer: tests for S3, S4, S5, S6, S8, S9, S12, S13, S19 (reasons, command line, what is left alone) | T-E750-01 | 2 | `test/e750-*.test.mjs` |
+| T-E750-03 | sr-engineer: `record-of --ticket <id>` in the conductor script and its built files | T-E750-02 | 5 | `tools/conductor.ts`, `dist/tools/conductor.*` |
+| T-E750-04 | sr-engineer: contract part and *Who may start*, title of a created item, sentence in the config document (S14, S15, S16, S17, S20) | T-E750-03 | 3 | `docs/bridge-contract.md`, `docs/ticket-format.md`, `docs/config.md` |
+| T-E750-05 | sr-engineer: conductor entry of the architecture map and moved line citations (S18) | T-E750-04 | 1 | `docs/agent-map.md` |
