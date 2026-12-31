@@ -1,8 +1,8 @@
 # Fan-out: E751（js-yaml 4.3.3，關閉 high 公告 GHSA-2xrw-5p2q-h55j）
-base: d1a5f7ff    integration branch: integ/e751
+base: 90dd3b90    integration branch: integ/e751
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E751）待派工。只有這一波。**
+**狀態：第 1 波（E751）執行中。只有這一波。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2027-01-01-js-yaml-advisory.md」，2027-01-01）。票面以 `docs/tickets/E751.md` 與該討論紀錄的 B1–B3、Q1、*Settled while cutting* 1–6 為準、不重開。一波一個 PR 合進 `main`。發版（v6.6.0）與 PR #554（E738–E748）不在本清單。
 
@@ -74,3 +74,6 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 |---|---|---|---|
 | 2027-01-01 | 人類 | 核准票檔 E751、波次表（一波一張）、裁決 B1–B3 與 Q1，以及 `docs/dependency-advisories.md` 的暫時決定 | `docs/discussions/2027-01-01-js-yaml-advisory.md`（`## Approval`，spec-workshop 核准），commit `01b7eeed` |
 | 2027-01-01 | 整合者 | 自動：只改順序或分組 — 票組與核准的波次表相同（1 張票），核准的 0 條相依都保留，每條 lane 的擁有檔都在其票的允許路徑內（`node scripts/fanout.mjs waves` exit 0，Stage 2 不停）；Dispatch pins 沿用前一份清單，`approval` 欄留空走 manifest tier；同一 commit 刪除已結案的 `specs/fanout-e750.md` | 本整合者 session |
+| 2027-01-01 | 整合者 | 派工第 1 波：清單經 PR #562 合進 `main`（merge `90dd3b90`），`base:` 改為該 sha；前一個 `main`（`d1a5f7ff`）的 CI run 53014860561 綠；沒有新的人類回答，`cap` 0／10；Stage 3 核對 1–3 通過（票的允許路徑都在，完成定義每列有票，信箱建好、監看 baseline 0）；用 `lane-launch.mjs` 啟動，一條 lane 一張票 | 本整合者 session |
+| 2027-01-01 | 整合者 | cut 預審：E751（T-E751-01，S1–S4，lane commit `fa9ac41a`）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；不走 architect | e751 to-integrator#1 |
+| 2027-01-01 | 整合者 | lane 驗證：e751 @ `a7db6bbc`，CI run 53019451185 綠，`fanout check` 13 檔 0 out of bounds，1 個 task 的 PASS 證據相符（第 1 輪通過，全套 5615 全過），票檔只改了 `status`；沒有新發現，沒有 recommended 或 optional 意見。code-reviewer 自述看到了 sr-engineer 的 `pending_notes`（它的 SOP 要求不讀），檢查都由它自己重跑 | e751 to-integrator#2 |
