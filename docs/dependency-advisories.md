@@ -89,6 +89,12 @@ never decodes an image.
   cannot resolve a vulnerable version. In range under `^4`; no override.
 - **Re-review trigger**: a new js-yaml advisory against `>=4.3.2`, or a
   dependency pinning `js-yaml` below `4.3.2`.
+- **Temporary decision, 2027-01-01**: accept `GHSA-2xrw-5p2q-h55j` (high;
+  vulnerable `>=4.0.0 <4.3.3`) until the upgrade to `4.3.3`
+  (`docs/tickets/E751.md`) is merged. The roles that make the upgrade run the
+  build before the new version is in. The risk until then: a hostile handoff
+  file can end the server process. **Re-review trigger**: that upgrade is
+  merged, or the release gate of v6.6.0 starts, whichever comes first.
 
 ### fast-uri — host confusion and SSRF in URI normalization
 
