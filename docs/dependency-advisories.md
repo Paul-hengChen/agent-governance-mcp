@@ -40,7 +40,7 @@ Checked with `npm ls --all` against `package-lock.json`:
 | package | declared in `package.json` | installed | reached through |
 |---|---|---|---|
 | `@modelcontextprotocol/sdk` | `dependencies` `^1.32.1` | `1.32.1` | direct |
-| `js-yaml` | `dependencies` `^4.3.2` | `4.3.2` | direct |
+| `js-yaml` | `dependencies` `^4.3.3` | `4.3.3` | direct |
 | `zod` | `dependencies` `^4.6.6` | `4.6.7` | direct; deduped under the SDK, `zod-to-json-schema` and the dev-only `@anthropic-ai/sdk` |
 | `@xenova/transformers` | `optionalDependencies` `^2.17.2` | `2.17.2` | direct (optional) |
 | `sharp` | `overrides` `^0.35.6` | `0.35.6` | `@xenova/transformers` |
@@ -72,29 +72,24 @@ never decodes an image.
 
 ## HIGH and CRITICAL advisories
 
-### js-yaml — CPU exhaustion in merge keys and `!!omap`
+### js-yaml — CPU and memory exhaustion in merge keys, `!!omap` and sequence keys
 
 | id | vulnerable | fixed in |
 |---|---|---|
 | `GHSA-52cp-r559-cp3m` (quadratic CPU via merge-key chains) | `<4.3.0` | `4.3.0` |
 | `GHSA-5p4m-2wfm-xmqj` (`!!omap` resolution) | `<4.3.1` | `4.3.1` |
 | `GHSA-2883-xcg3-v3hh` (`maxTotalMergeKeys` does not limit CPU for empty merge sources) | `4.0.0 - 4.3.1` | `4.3.2` |
+| `GHSA-2xrw-5p2q-h55j` (CVE-2026-162278; a sequence used as a mapping key repeats an alias; about 1 MB of YAML fills the heap and ends the process, which `try`/`catch` cannot stop) | `>=3.0.0 <3.15.3`, `>=4.0.0 <4.3.3` | `4.3.3` (3.x: `3.15.3`) |
 
 - **Reachability**: reachable. `yaml.load` parses the YAML block of
   `.current/<lane>/handoff.md` on every handoff read
   (`tools/handoff-parse.ts:91` and `:263`) and again in `tools/drift.ts:173`;
   a hand-edited or hostile handoff file reaches the parser on nearly every tool
   call.
-- **Decision**: upgrade. `package.json` declares `^4.3.2`, so a fresh install
+- **Decision**: upgrade. `package.json` declares `^4.3.3`, so a fresh install
   cannot resolve a vulnerable version. In range under `^4`; no override.
-- **Re-review trigger**: a new js-yaml advisory against `>=4.3.2`, or a
-  dependency pinning `js-yaml` below `4.3.2`.
-- **Temporary decision, 2027-01-01**: accept `GHSA-2xrw-5p2q-h55j` (high;
-  vulnerable `>=4.0.0 <4.3.3`) until the upgrade to `4.3.3`
-  (`docs/tickets/E751.md`) is merged. The roles that make the upgrade run the
-  build before the new version is in. The risk until then: a hostile handoff
-  file can end the server process. **Re-review trigger**: that upgrade is
-  merged, or the release gate of v6.6.0 starts, whichever comes first.
+- **Re-review trigger**: a new js-yaml advisory against `>=4.3.3`, or a
+  dependency pinning `js-yaml` below `4.3.3`.
 
 ### fast-uri — host confusion and SSRF in URI normalization
 
