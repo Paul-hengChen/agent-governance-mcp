@@ -1,6 +1,0 @@
-# E751 js-yaml 4.3.3: no new test, no expected red.
-# All four scenarios of docs/tickets/E751.md carry a `Verification: command` line; the judge runs those commands.
-S1 | command, not automatable in the suite: needs the network (npm 10 through npx) and pins a version in package.json and package-lock.json that later upgrades move
-S2 | command, not automatable in the suite: needs the network, and its result changes with the advisory database
-S3 | command: checks the installed js-yaml, not code of this repository
-S4 | command: reads docs/dependency-advisories.md, and a test here never reads a document
