@@ -2,7 +2,7 @@
 base: 90dd3b90    integration branch: integ/e751
 target: main
 mailbox: ../agent-governance-mcp-lanes/_mailbox
-**狀態：第 1 波（E751）執行中。只有這一波。**
+**狀態：已結案 2027-01-01。第 1 波（E751）經 `integ/e751` 合進 `main`，票是 `done`，尚未發版。**
 
 範圍由調節器開窗指定（integrator prompt「fan-out docs/discussions/2027-01-01-js-yaml-advisory.md」，2027-01-01）。票面以 `docs/tickets/E751.md` 與該討論紀錄的 B1–B3、Q1、*Settled while cutting* 1–6 為準、不重開。一波一個 PR 合進 `main`。發版（v6.6.0）與 PR #554（E738–E748）不在本清單。
 
@@ -68,6 +68,31 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 
 - e751：`pm=sonnet`、`architect=opus`、`qa-engineer=opus`、`sr-engineer=opus`、`code-reviewer=opus`
 
+## 接手步驟
+（事實欄位由 `node scripts/fanout.mjs handoff` 產生；接手時先跑 `node scripts/fanout.mjs handoff --check <manifest>`。`<待填：…>` 由整合者填寫。）
+### 核對 primary
+- 目標分支：main @ 90dd3b9
+- 目標分支對 origin：一致
+- git status：1 項：?? docs/drafts/
+- worktree：primary（main ← integ/e751 @ b1d2a30）
+- lane-status：primary（main ← integ/e751 @ b1d2a30）release-cd-v6.5.0／PASS／code-reviewer，hop 4，commits 0，dirty
+### 已結案
+- 第 1 波：E751 由一條 lane 做完，經 `integ/e751` 合併，沒有新發現要開票。lane merge `e3d3472e`；lane CI run 53019451185 綠，整合層的 CI 是這個 branch 的 HEAD 與它的 pull request 的必要檢查。
+- lane 紀錄在 `.current/history/2026-12/e751/`；lane 的 spec 與報告已由 finish 從目前的樹移除，要看就讀 lane 的 merge。
+- 審查第 1 輪通過，沒有 recommended 或 optional 意見。code-reviewer 自述看到了 sr-engineer 的 `pending_notes`（它的 SOP 要求不讀），檢查都由它自己重跑。
+- `docs/dependency-advisories.md` 的暫時決定（Q1）已隨本票移除，`npm audit --audit-level=high` exit 0。
+- primary 已跑過 `npm ci`，裝的是 js-yaml 4.3.3。
+### 待人類決定
+- 重啟 primary 的 MCP server：執行中的 server 載入的還是 js-yaml 4.3.2，要重啟才會用 4.3.3。
+- 什麼時候發 v6.6.0：E735、E736、E737、E749、E750、E751 都是 `done`、還沒發版，沒有待人工驗收的票。發版 gate 開始前由人確認 E751 已合進 `main`（發版腳本只比對公告 id）。
+- 用聊天程式試一次由票號開始執行（E750 討論紀錄的 Q8）：由人類試。
+- PR #554（E738–E748）先放著；再談它時要先更新。整合者的建議：談定後由 spec-workshop 處理。
+- 要不要在真的 tmux 視窗上試一次 `reply`：要另外開票。先前討論紀錄的建議是，把聊天程式那一側搬到 tmux 之前先試。
+- 前面的清單留下的題目還在：`docs/config.md` 的 `launchOptions` 表沒寫 `reply` 開的調節器；`list` 可能漏列一題未答的問題；發版 dry run 要不要改用只能讀的 token。整合者的建議：前兩則由下一張改到這些檔的票順手帶上。
+- 這次執行沒有把任何 pull request 當成人類的回答，也沒有代理裁決。
+### 進行中的背景工作
+無
+
 ## Decisions
 
 | 日期 | 裁決者 | 內容 | 出處 |
@@ -78,3 +103,4 @@ mailbox: ../agent-governance-mcp-lanes/_mailbox
 | 2027-01-01 | 整合者 | cut 預審：E751（T-E751-01，S1–S4，lane commit `fa9ac41a`）第一次就 `close`；`check --cut` 0 out of bounds；沒有追加情境，不需要更新基準；不走 architect | e751 to-integrator#1 |
 | 2027-01-01 | 整合者 | lane 驗證：e751 @ `a7db6bbc`，CI run 53019451185 綠，`fanout check` 13 檔 0 out of bounds，1 個 task 的 PASS 證據相符（第 1 輪通過，全套 5615 全過），票檔只改了 `status`；沒有新發現，沒有 recommended 或 optional 意見。code-reviewer 自述看到了 sr-engineer 的 `pending_notes`（它的 SOP 要求不讀），檢查都由它自己重跑 | e751 to-integrator#2 |
 | 2027-01-01 | 整合者 | 合併第 1 波：e751 `e3d3472e`，沒有衝突，merge-invariants PASS；在 primary 跑過 `npm ci`（js-yaml 4.3.3）；合併後 build 無差異，`npm audit --audit-level=high`、`check:dist`、`check:agent-map`、`check:no-comments`、`check:bookkeeping`、`check:md-tables`、`check-tickets`、`agc check` exit 0，四個指令情境 exit 0；合併前沒有新的人類回答，`cap` 0／10 | 本整合者 session |
+| 2027-01-01 | 整合者 | 收尾第 1 波並結案：e751 `finish --shipped`，視窗、worktree、branch、信箱都已移除，沒有配號；roll-up：1 task，hop 4，審查退回 0 次，都在上限內；沒有代理裁決，沒有把任何 pull request 當成人類的回答，`cap` 0／10 | 本整合者 session |
