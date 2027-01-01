@@ -17,6 +17,150 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+MINOR release. It ships 6 backlog tickets landed on `main` since v6.5.0. Release gate
+`specs/release-cd-v6.6.0.md`. Semver: MINOR, because it adds two commands for a program outside agc,
+`agc conductor reply` and `agc conductor record-of`, one config key, `conductorAnswers`, and new
+fields and line types in the conductor's event file, and it removes no tool, prompt, role, parameter
+or gate. No handoff or other schema version changes, so nothing is migrated. The answers from outside
+stay off until you set the key. Two things change for everyone, without any setting: a prompt no
+longer takes the path of a file, or a relative path that names nothing, for the workspace path, and
+js-yaml is 4.3.3, which closes a high advisory. Some paths of `reply` have only run in the suite. Read *Upgrading* at
+the end of this entry.
+
+### Security
+
+- `js-yaml` is 4.3.3, and `package.json` no longer allows an older one. It closes
+  `GHSA-2xrw-5p2q-h55j` (high): about 1 MB of crafted YAML fills the memory and ends the process, and
+  the program cannot catch it. In file mode, the default, agc parses the YAML block of a handoff file
+  on nearly every tool call, so a handoff file crafted for this could end the server
+  (`docs/dependency-advisories.md`) (E751).
+
+### Added — answers to a run from a program outside agc (E735, E736, E737)
+
+- `agc conductor reply` stores a choice that you made elsewhere, for example in a chat program, as
+  your own reply. The integrator then writes it into the manifest's Decisions table and carries it
+  out, as it does with a reply that you give at the machine. Until now the contract
+  gave a program outside agc no command to hand an answer back.
+- It takes a choice, never words of your own: an option of a question (`--mail <n> --pick <token>`),
+  the option that the question recommends (`--mail <n> --recommended`), the ratification of agents'
+  rulings (`--ratify <n>,<n>`), the overturn of one by its `改回` part (`--overturn <n>`), or that a
+  check by a person passed (`--accept <id>`, with `--scenarios <ids>` for some of its scenarios).
+- A ruling that has an answer already is not answered again: a `--ratify` that names one such ruling
+  stores nothing. A simulated acceptance, and a ruling without a `改回` part, are overturned only at
+  the machine.
+- It is refused unless the primary checkout's config has `conductorAnswers` `true`, `conductorEvents`
+  `true` and unattended mode on, that is `unattendedAfterMinutes` set, `prAutoMerge` `true` and
+  `waveDoneAt` not `pr-open` (`docs/config.md`). `agc init` never writes `conductorAnswers`.
+- agc checks nobody: the program decides who may answer, and a reply by this command counts as
+  yours. The key is no security boundary, because any program on the machine can call
+  `conductor.mjs answer`, which does not look at it.
+- A choice for a question is refused when the question has a reply by this command already, when its
+  time to answer is over, or when a later reply settled its ticket or topic. It is refused too for a
+  question of an earlier run, and for one whose mail names no ticket and no topic, as the mails of an
+  integrator of an older version do. An answer that stands in
+  the manifest with the same day as the question and no time is not seen.
+- agc does not read the options of a question. A token that the question does not offer is stored
+  too, and the integrator asks the question again.
+- After the last wave no integrator is open to take a reply. `reply` then types one fixed line into
+  the window of the run's conductor, or opens a fresh conductor when it knows no window or the window
+  is gone, and the conductor is to open an integrator. While it opens a conductor, the command can take
+  some minutes. agc does not see whether a session still runs in a window that exists, and exit code 0
+  means that the reply is stored, not that it is carried out: an `integrator-opened` line in the event
+  file shows that an integrator has opened. After `conductor not opened — <why>` a person opens a
+  conductor by hand.
+- agc knows only a conductor's window that it opened itself. After a run that you started by hand, a
+  second conductor can open beside yours, so start a run that is to be answered from outside with
+  `agc conductor start`.
+- In the middle of a run it opens nothing: when no integrator is open, the reply waits,
+  and a second line says for what.
+- `--by <label>` keeps a label of the person who chose in the reply store and in the event file,
+  which git never tracks. The row in the manifest says only that the reply came from a program
+  outside agc: its source is `reply #<n>，外部程式`.
+- In the event file, a `question` line now also has `asked`, `manifest`, and `ticket` or `topic`, and
+  a `list` line has `rulings` and `checks`, the rulings without an answer and the checks that wait for
+  a person. Two types are new: `reply` and `conductor-told`. The version of the contract stays `1`.
+- In unattended mode the integrator writes the manifest and the ticket or topic into the subject of
+  the mail of a question, and labels each option with a token (`docs/unattended-mode.md`). The fields
+  `manifest`, `ticket` and `topic` of a `question` line come from that subject, and one that is missing
+  there is left out; `asked` is the time of the mail.
+- `docs/bridge-contract.md` has the results of the command, every reason for a refusal and what stays
+  at the machine.
+
+### Added — the record of a ticket, for a start from an issue tracker (E750)
+
+- `agc conductor record-of --ticket <id>` names the approved record whose wave table holds the
+  ticket, and prints each ticket of that record with its wave and its status. So a program outside
+  agc can start a run when a person assigns one ticket in an issue tracker: it asks for the record and
+  hands it to `agc conductor start --record <record>`. What starts is the run of the whole record;
+  there is no run of one ticket alone.
+- It looks on the origin's default branch, so the record and the ticket's file have to be merged there;
+  with `"knowledge": "local"` it looks in the primary checkout. It does not check whether the run can
+  start: `start` does.
+- The command only looks. It runs the `git fetch` of the target branch, opens no window and writes
+  none of the conductor's files. It needs no config key.
+- It answers `not ready — <reason>` and exits 1 when the ticket has no file, when its status is not
+  `not started`, when no approved record holds it, and when several do: then it names them all and
+  chooses none.
+- agc connects to no tracker and keeps no token for one. `docs/bridge-contract.md` says what the
+  program outside agc decides and what it may write on an item.
+- An item that is created in a tracker for a ticket gets the title `<id>: <title>`, so that the
+  program can read the id from it (`docs/ticket-format.md`). No tool renames an item that exists.
+
+### Changed — what a prompt takes for the workspace path (E749)
+
+- The argument of a prompt is the workspace path only when it looks like a path and names a
+  directory, or when it is written from the root or the home directory and names nothing on the
+  server's machine, as it can in HTTP mode. The path of a file, and a relative path or a sentence with
+  a `/` in it that names nothing, are now left aside: the prompt loads the project that
+  `CLAUDE_PROJECT_DIR` names, or else the folder the server runs in.
+- Until now every argument that looked like a path was taken. So a conductor that got the path of its
+  record on the line of the prompt, as a run started by `agc conductor start` does, was served
+  `resolution suspect` in place of the project state.
+- A first word that looks like a path and names a directory is still taken, one of the project's own
+  folders too, such as `docs/` (`docs/install.md` says how to send a request). The tools are not affected: they take their workspace path as
+  before.
+- `content/skill-spec-workshop.md` no longer warns against a message on the line of the prompt.
+
+### Fixed
+
+- `docs/bridge-contract.md` says what the code does: a `list` line has the kind `progress` only when
+  the whole list is empty, so a line can be `human-only` while its `rulings` and `checks` are empty
+  (E749).
+
+### Internal
+
+- `docs/architecture.md` and `docs/agent-map.md` follow the code (E735, E736, E737, E749, E750).
+
+### Upgrading
+
+- Restart the clients that run agc after the upgrade: a server that is already running keeps the old
+  js-yaml until it is started again. Upgrade between two runs: an integrator of the older version
+  mails its questions without the ticket and the topic, and `reply` cannot answer those. If you start agc from a clone of your own, run `npm ci` there
+  first.
+- This release ships with paths of `reply` that only the suite has run, with stand-ins for the
+  windows. On real iTerm2 windows `--accept` was tried after the last wave, with the conductor's
+  window open and with it closed. Not tried in a real run are: any reply in the middle of a run, while an
+  integrator is open or between two waves; windows of tmux; `--mail`, `--ratify`
+  and `--overturn`; the line `conductor not opened` and a failed write of the conductor's note or
+  state; a reply after a run that a person started by hand; and a run started by the id of a ticket
+  from a chat program.
+- To take answers from outside, set the keys that are named above in the primary checkout's config.
+  Without `conductorAnswers`, `reply` is refused and stores nothing. The other changes of this release
+  do not depend on that key: what a prompt takes for the workspace path, `record-of`, the new fields of
+  the event file when `conductorEvents` is on, and the integrator's question mails in unattended mode.
+- If a program of yours reads the event file, it meets the new fields and the types `reply` and
+  `conductor-told`. The contract has always asked a reader to ignore what it does not know.
+- If you pass a workspace path to a prompt, pass the folder's path from the root. The path of a file
+  or a mistyped relative path is no longer taken, and the prompt does not say that it was left aside.
+- If a program of yours calls `agc conductor`, move the version in its command together with the one in
+  your client's server entry: the two have to be the same. Do not go back to an older version while a
+  run still has replies from outside either. An older version does not recognise the rows that they left
+  in the manifest and would move the same replies a second time.
+- No adapter text changed, so the usual steps of an upgrade are enough (`docs/install.md`,
+  *Upgrade / pin a version*).
+- If you keep changed copies of agc's texts in `.current/`, compare them with this version. Changed is
+  only `content/skill-spec-workshop.md`, which lost its last paragraph; an older copy goes on working.
+
 ## [6.5.0] - 2026-12-29
 
 MINOR release. It ships 4 backlog tickets landed on `main` since v6.4.0. Release gate
